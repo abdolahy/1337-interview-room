@@ -3,10 +3,10 @@ import { campusNow, formatMinute, shiftDay } from '../../shared/time.js';
 import { queries } from '../bookings.js';
 import { isDemo } from '../config.js';
 import { fail, json } from '../http.js';
-import { areRemindersEnabled, isDiscordId, isDiscordReady } from './config.js';
+import { postAsBot } from './client.js';
+import { areRemindersEnabled, hasDataKey, isDiscordId } from './config.js';
 import { decryptRecipient } from './privacy.js';
 
-const DISCORD_API = 'https://discord.com/api/v10';
 const LEAD_MINUTES = 60;
 const MAX_ATTEMPTS = 3;
 const RETRY_AFTER_MS = 5 * 60 * 1000;
@@ -14,7 +14,7 @@ const BATCH_SIZE = 50;
 
 /** Called every few minutes by a scheduler that holds the job secret. */
 export async function deliverReminders(req, env) {
-  const isAuthorized = isDiscordReady(env)
+  const isAuthorized = env.DISCORD_ENABLED === '1' && hasDataKey(env)
     && areRemindersEnabled(env)
     && req.method === 'POST'
     && req.headers.get('authorization') === `Bearer ${env.DISCORD_REMINDER_JOB_SECRET}`;
@@ -66,18 +66,12 @@ function isDue({ day, start }, now) {
 
 /** Failures are silent on purpose: no student data in logs, and the next run retries. */
 async function sendReminder(env, { recipient, day, start, end }) {
-  const post = (path, body) => fetch(DISCORD_API + path, {
-    method: 'POST',
-    headers: { authorization: `Bot ${env.DISCORD_BOT_TOKEN}`, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(5000)
-  });
   try {
-    const channel = await post('/users/@me/channels', { recipient_id: await decryptRecipient(env, recipient) });
+    const channel = await postAsBot(env, '/users/@me/channels', { recipient_id: await decryptRecipient(env, recipient) });
     if (!channel.ok) return false;
     const { id } = await channel.json();
     if (!isDiscordId(id)) return false;
-    const message = await post(`/channels/${id}/messages`, {
+    const message = await postAsBot(env, `/channels/${id}/messages`, {
       content: `Interview room reminder: ${day} ${formatMinute(start)}–${formatMinute(end)}. Collect the key 30 minutes before your interview at Bocal and return it once finished.`,
       allowed_mentions: { parse: [] }
     });

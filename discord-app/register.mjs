@@ -1,10 +1,40 @@
-// Registers only this application's guild commands. No directory or history requests.
-const {DISCORD_APPLICATION_ID:app,DISCORD_GUILD_ID:guild,DISCORD_BOT_TOKEN:token}=process.env;
-if(!/^\d{16,22}$/.test(app||'')||!/^\d{16,22}$/.test(guild||'')||!token)throw Error('Set application ID, test guild ID, and bot token in the environment.');
-const options=[{name:'reference',description:'Private reservation reference from your booking confirmation',type:3,required:true}];
-const commands=[{name:'reserve',description:'Reserve the room and receive a private reminder before the interview'},{name:'room-cancel',description:'Cancel your own upcoming reservation',options},{name:'room-reminder',description:'Enable or restore your private reminder',options}];
-for(const command of commands){
- const r=await fetch('https://discord.com/api/v10/applications/'+app+'/guilds/'+guild+'/commands',{method:'POST',headers:{authorization:'Bot '+token,'content-type':'application/json'},body:JSON.stringify({type:1,...command})});
- if(!r.ok)throw Error('Registration failed for '+command.name+' ('+r.status+').');
- console.log('Registered /'+command.name);
+// Registers the app's commands with Discord: npm run discord:register
+// Run it once, and again whenever the commands below change.
+
+const DISCORD_API = 'https://discord.com/api/v10';
+const token = process.env.DISCORD_BOT_TOKEN;
+if (!token) throw new Error('Set DISCORD_BOT_TOKEN in .env first.');
+
+const reference = {
+  name: 'reference',
+  description: 'Reservation reference from your booking confirmation',
+  type: 3, // text
+  required: true
+};
+const everywhere = {
+  type: 1, // slash command
+  integration_types: [0, 1], // added to a server, or to a personal account
+  contexts: [0, 1, 2] // servers, direct messages with the bot, other direct messages
+};
+const commands = [
+  { ...everywhere, name: 'reserve', description: 'Reserve the interview room' },
+  { ...everywhere, name: 'room-cancel', description: 'Cancel your own upcoming reservation', options: [reference] },
+  { ...everywhere, name: 'room-reminder', description: 'Turn on your private reminder', options: [reference] }
+];
+
+async function callDiscord(path, options = {}) {
+  const response = await fetch(DISCORD_API + path, {
+    ...options,
+    headers: { authorization: `Bot ${token}`, 'content-type': 'application/json' }
+  });
+  if (!response.ok) throw new Error(`Discord answered ${response.status}: ${await response.text()}`);
+  return response.json();
 }
+
+const app = await callDiscord('/applications/@me');
+// PUT replaces the whole list, so commands removed above also disappear from Discord.
+const registered = await callDiscord(`/applications/${app.id}/commands`, {
+  method: 'PUT',
+  body: JSON.stringify(commands)
+});
+console.log(`${app.name}: registered ${registered.map(command => `/${command.name}`).join(', ')}.`);

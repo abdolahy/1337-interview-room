@@ -1,26 +1,65 @@
-# 1337 Reservations — Discord integration
+# Discord booking
 
-This is the source and registration utility for a Discord application, not a registered Discord app yet. Keep the demo private. Do not install it into the real campus server until authorized by Bocal.
+Students who add the Discord app can reserve the room by writing to it. The same rules apply as on the website, and both share one calendar.
 
-Students use /reserve in the designated channel and paste:
-```
+## How to book
+
+Send the bot a direct message, or mention it in a server:
+
+```text
+hello @the-bot
 studentlogin
 4:00pm -> 5:00pm
 1hr
-30 dec 2026
+30 dec
 ```
-An optional "hello <@...>" first line is accepted and ignored. Replies are private. The shared server checks calendar-day advance notice, exact matching duration, 15-minute increments, always-available room schedule, and conflicts atomically. Every booking automatically records the Bocal notice. /room-cancel releases an unstarted booking. /room-reminder can re-enable a DM reminder. Staff sees submitted login and reservation in the web records, marked Discord/unverified until checked by Bocal. Discord does not read message history, student directory, Intra API, website staff records, or other students' bookings. The student role is configured by Bocal, not verified against Intra. A student may still misstate a login; staff must verify it at pickup. Discord bookings are managed with their Discord reference, not automatically linked to a 42 web account.
 
-## Test-server installation (requires permission)
-1. Create the application in https://discord.com/developers/applications. Copy its application ID and public key. Create a bot for reminder delivery and command registration. Leave all privileged intents OFF. Install it in a **test** guild using the applications.commands and bot scopes with zero server permission bitmask. Restrict command access to the test student role and designated channel. Do not grant Administrator, Manage Messages, Read Message History, or View Channels beyond the channel configuration. No gateway connection is needed.
-2. Configure a public HTTPS Worker endpoint running this repository with its database, migrations 0000–0005, and DEMO_MODE=1 for synthetic data. The existing owner-private hosted site cannot accept ordinary Discord callbacks without an appropriate public endpoint; do not make its dashboard public merely to enable the bot. Keep DISCORD_ENABLED unset until configured. Set secrets through the host's environment/secret manager, never commit them:
-   - DISCORD_ENABLED=1
-   - DISCORD_PUBLIC_KEY (Discord application's 32-byte hex verification key)
-   - DISCORD_GUILD_ID, DISCORD_CHANNEL_ID, DISCORD_STUDENT_ROLE_ID
-   - DISCORD_DATA_KEY (unique random 32-byte hex secret, protects pseudonymous ownership and encrypted reminder recipient)
-   - DISCORD_BOT_TOKEN (optional for reminders; registration script also uses it)
-   - DISCORD_REMINDER_JOB_SECRET (random high-entropy bearer secret)
-   - DISCORD_STAFF_WEBHOOK (optional staff-only channel webhook URL, no student identity included in message)
-3. Set Interactions Endpoint URL to the HTTPS host plus /discord/interactions. Discord validates signed PING. Run `node discord-app/register.mjs` with DISCORD_APPLICATION_ID, DISCORD_GUILD_ID and DISCORD_BOT_TOKEN in the environment. The script registers only these three commands for the application in the chosen guild. Do not share the bot token.
-4. Configure an authorized unattended scheduler to POST /discord/reminders every 5 minutes, with Authorization: Bearer <DISCORD_REMINDER_JOB_SECRET>. In test mode the job never sends live DMs or webhooks. In production reminders are DM-only, about 60 minutes before start, with limited retries; users who block DMs may miss the reminder. Recipients are encrypted at rest, and deleted once sent, cancelled or expired. No raw Discord ID or names are stored in staff records. Only the voluntarily submitted Intra login and booking details are recorded. The HMAC-derived owner identifier is retained on the booking for authorization and is not a Discord ID.
-5. Before any real rollout, Bocal must approve data retention, role and channel restrictions, deployment, staff-only notices, verification at pickup, and test live DM delivery in a test server. Student and staff accounts remain separate. Do not use real students while reviewing.
+The first line is optional. The others are the Intra login, the time range, the duration and the date. A date without a year means its next occurrence. `/reserve` opens the same request as a private form.
+
+The bot replies with a confirmation and a reference, or says which rule was not met. For example: "Book at least one calendar day before the interview."
+
+| Command | What it does |
+| --- | --- |
+| `/reserve` | Opens the reservation form |
+| `/room-cancel` | Cancels your own booking, using its reference |
+| `/room-reminder` | Turns on a private reminder, where reminders are enabled |
+
+Command replies are private. In a server, a written message and its reply are visible to everyone in that channel, so use a direct message or `/reserve` to keep a booking private.
+
+## Limits to know
+
+- **Logins are not verified.** Discord cannot confirm an Intra login, so staff records mark these bookings "Discord, unverified". Staff should check the student's identity at key collection.
+- A Discord account keeps the first login it submits. Only Bocal can correct it.
+- Discord bookings are not linked to the student's website account. Cancel them in Discord or ask staff.
+- Anyone who adds the app can book. Use the optional settings below to limit it to a server, channel or role.
+- The bot is online only while the app is running.
+
+## Setup
+
+1. Create an application in the [Discord developer portal](https://discord.com/developers/applications). Keep all privileged intents off and leave the Interactions Endpoint URL empty.
+2. Under **Installation**, allow both user and server installs. For servers, use the scopes `applications.commands` and `bot`, with permission to view channels and send messages.
+3. Copy `.env.example` to `.env`. Fill in `DISCORD_BOT_TOKEN` and `DISCORD_DATA_KEY`. Git ignores this file; never share the token.
+4. Register the commands with `npm run discord:register`.
+5. Run `npm start`. The terminal shows when the bot is online.
+
+Do not add the app to the real campus server before Bocal approves it.
+
+Optional settings:
+
+| Setting | Effect |
+| --- | --- |
+| `DISCORD_GUILD_ID` | Only this server can book, and direct messages are refused |
+| `DISCORD_CHANNEL_ID` | Only this channel can book |
+| `DISCORD_STUDENT_ROLE_ID` | Only members with this role can book |
+
+## Privacy
+
+- The bot requests no privileged intents. Discord only shares messages sent to it or mentioning it, not channel history or the member list.
+- Discord IDs are not stored in readable form. A booking's owner is a keyed hash, and a reminder's recipient is encrypted and deleted once the reminder is sent, missed or cancelled.
+- Changing `DISCORD_DATA_KEY` makes earlier Discord bookings impossible to cancel from Discord.
+
+## Hosted alternative
+
+A Workers host cannot keep a bot connection open. There, Discord can call the site instead: set `DISCORD_ENABLED=1` and `DISCORD_PUBLIC_KEY`, and set the Interactions Endpoint URL to `https://<host>/discord/interactions`. Every request's signature is checked. Commands work this way, but written messages do not.
+
+Reminders also need a scheduler that sends `POST /discord/reminders` every five minutes with the header `Authorization: Bearer <DISCORD_REMINDER_JOB_SECRET>`. They are not sent in demo mode. `DISCORD_STAFF_WEBHOOK` can post each new booking's time, without the student's name, to a staff channel.

@@ -1,15 +1,15 @@
-// Handles signed slash commands only. There is no gateway connection and no access
-// to the member directory or message history.
+// Slash commands and the reservation form. They arrive either as signed requests to
+// a public address, or through the bot connection in scripts/lib/discord-bot.mjs.
 
 import { hasStarted, isCancellable } from '../../shared/rules.js';
-import { campusNow, formatMinute } from '../../shared/time.js';
-import { cancelBooking, insertBooking, queries } from '../bookings.js';
+import { campusNow } from '../../shared/time.js';
+import { cancelBooking, queries } from '../bookings.js';
 import { fromHex } from '../bytes.js';
 import { fail, json } from '../http.js';
-import { areRemindersEnabled, isDiscordId, isDiscordReady } from './config.js';
+import { areRemindersEnabled, isAllowedPlace, isDiscordId, isEndpointEnabled } from './config.js';
 import { encryptRecipient, ownerUid } from './privacy.js';
-import { REQUEST_EXAMPLE, parseRequest } from './request-parser.js';
-import { sendStaffNotice } from './staff-notice.js';
+import { REQUEST_EXAMPLE } from './request-parser.js';
+import { reserveFromText } from './reserve.js';
 
 // Discord's numeric interaction, response and component types.
 const PING = 1;
@@ -29,13 +29,13 @@ const MAX_BODY_LENGTH = 32000;
 const MAX_SIGNATURE_AGE_SECONDS = 300;
 
 /** A reply only the person who used the command can see. */
-const reply = content => json({
+const reply = content => ({
   type: RESPOND_MESSAGE,
   data: { content, flags: EPHEMERAL, allowed_mentions: { parse: [] } }
 });
 
 export async function handleInteraction(req, env) {
-  if (!isDiscordReady(env) || req.method !== 'POST') {
+  if (!isEndpointEnabled(env) || req.method !== 'POST') {
     return fail('Discord integration unavailable.', 404);
   }
   const signature = fromHex(req.headers.get('x-signature-ed25519'));
@@ -49,7 +49,16 @@ export async function handleInteraction(req, env) {
   if (!await isSignedByDiscord(env, signature, sentAt + raw)) return fail('Invalid signature', 401);
 
   try {
-    return await route(env, JSON.parse(raw));
+    return json(await answerInteraction(env, JSON.parse(raw)));
+  } catch {
+    return fail('Invalid request', 400);
+  }
+}
+
+/** Discord's response object for an interaction whose sender is already verified. */
+export async function answerInteraction(env, interaction) {
+  try {
+    return await route(env, interaction);
   } catch {
     return reply('The reservation service could not complete your request. Please try again or contact Bocal.');
   }
@@ -65,15 +74,20 @@ async function isSignedByDiscord(env, signature, message) {
 }
 
 async function route(env, interaction) {
-  if (interaction.type === PING) return json({ type: RESPOND_PONG });
-  if (!isAllowedMember(env, interaction)) {
+  if (interaction.type === PING) return { type: RESPOND_PONG };
+  // Discord sends `member` in a server and `user` in a direct message.
+  const discordId = (interaction.member?.user ?? interaction.user)?.id;
+  if (!isDiscordId(discordId) || !isAllowedPlace(env, {
+    guildId: interaction.guild_id,
+    channelId: interaction.channel_id,
+    roles: interaction.member?.roles
+  })) {
     return reply('Use the designated reservation channel with the approved student role.');
   }
 
   const name = interaction.data?.name;
   if (interaction.type === COMMAND && name === 'reserve') return showForm();
 
-  const discordId = interaction.member.user.id;
   const context = {
     env, interaction, discordId,
     ...queries(env),
@@ -87,15 +101,8 @@ async function route(env, interaction) {
   return reply('Unknown reservation command.');
 }
 
-function isAllowedMember(env, { guild_id: guild, channel_id: channel, member }) {
-  return guild === env.DISCORD_GUILD_ID
-    && channel === env.DISCORD_CHANNEL_ID
-    && Boolean(member?.roles?.includes(env.DISCORD_STUDENT_ROLE_ID))
-    && isDiscordId(member.user?.id);
-}
-
 function showForm() {
-  return json({
+  return {
     type: RESPOND_MODAL,
     data: {
       custom_id: FORM_ID,
@@ -113,55 +120,17 @@ function showForm() {
         }]
       }]
     }
-  });
+  };
 }
 
-async function reserve({ env, interaction, discordId, uid, first, run, now, timestamp }) {
+async function reserve({ env, interaction, discordId }) {
   const text = interaction.data.components
     ?.flatMap(row => row.components || [])
     .find(field => field.custom_id === 'request')?.value;
   if (typeof text !== 'string' || text.length > MAX_REQUEST_LENGTH) {
     return reply('Please submit the required four-line reservation format.');
   }
-  const request = parseRequest(text, now);
-  if (request.error) return reply(request.error);
-  if (!isDiscordId(interaction.id)) return reply('Invalid request.');
-
-  // The first login a Discord account submits stays with it.
-  await run(
-    `INSERT OR IGNORE INTO profiles(uid, email, login, intra_login, role, approved, created_at)
-     VALUES (?, '', ?, ?, 'student', 0, ?)`,
-    uid, uid, request.login, timestamp
-  );
-  const owner = await first('SELECT intra_login FROM profiles WHERE uid = ?', uid);
-  if (owner?.intra_login !== request.login) {
-    return reply('This account already uses a different login. Ask Bocal to correct it.');
-  }
-
-  // Discord may deliver the same submission twice; the second only repeats the confirmation.
-  const id = `discord-${interaction.id}`;
-  const remindersEnabled = areRemindersEnabled(env);
-  if (!await first('SELECT id FROM reservations WHERE id = ? AND uid = ?', id, uid)) {
-    if (!await insertBooking(run, { id, uid, ...request, createdAt: timestamp })) {
-      return reply('That time is unavailable or already reserved. Choose another time.');
-    }
-    if (remindersEnabled) {
-      await run(
-        'INSERT OR IGNORE INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, ?, ?)',
-        id, await encryptRecipient(env, discordId), request.day, request.start
-      );
-    }
-    await sendStaffNotice(env, request);
-  }
-
-  const time = `${request.day} ${formatMinute(request.start)}–${formatMinute(request.end)}`;
-  return reply([
-    `Reserved: ${time}. Reference: ${id}`,
-    'Bocal notice is recorded automatically.',
-    'Collect the key 30 minutes before and return it immediately afterward. ' + (remindersEnabled
-      ? 'A private DM reminder is scheduled one hour before your interview. Your encrypted delivery ID is removed afterward.'
-      : 'Private reminders are not enabled yet.')
-  ].join('\n'));
+  return reply(await reserveFromText(env, { discordId, requestId: interaction.id, text }));
 }
 
 /** Runs the command on the caller's own active booking. */
