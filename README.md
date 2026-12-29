@@ -18,7 +18,7 @@ Open http://localhost:3000. The server binds only to the loopback interface and 
 - **Student:** click “Sign in as teststudent”. Drag through green availability to select a range and confirm.
 - **Staff:** open http://localhost:3000/staff and click “Sign in as staff”. Review consolidated reservation records, including key handovers and per-booking activity, The room is always available for advance reservations, so staff do not open or close slots.
 
-The first local startup adds a fictional sample reservation for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. The × controls cancel your own future reservation or staff can cancel eligible bookings directly in records. Use the ! button for room rules and the My upcoming bookings tab for future reservations. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
+The first local startup adds a fictional sample reservation for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. The × controls cancel your own future reservation or staff can cancel eligible bookings directly in records. Use the ! button for room rules and the My bookings tab for upcoming and historical reservations. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
 
 ## Rules and security
 
@@ -43,4 +43,4 @@ This is a prototype for review, not an official 1337 campus deployment. The 42 O
 ### Discord alternative (review only)
 See [discord-app/README.md](discord-app/README.md) for the optional signed interaction endpoint, guild command registration and encrypted DM reminder job. It shares the same availability and bookings; it does not read Discord messages, the Intra directory, or other students' records. Disabled by default, and no real Discord app has been installed. Testing uses synthetic events.
 
-Students have light/dark mode and an Other useful links dialog with Attendo, Supervisor and Tobis. Theme preferences are stored locally in the browser. Links open in a new tab.
+Students and staff can sign out via the account menu in the header. Students have light/dark mode and an Other useful links dialog with Attendo, Supervisor and Tobis. Theme preferences are stored locally in the browser. Links open in a new tab.
