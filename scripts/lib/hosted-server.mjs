@@ -73,17 +73,17 @@ function askPassword(outgoing, status, next, problem = '') {
   <style>
     :root { color-scheme: dark; }
     body { display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box;
-      font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px;
-      background: radial-gradient(ellipse 900px 420px at 50% 0, #4f46e540, transparent) no-repeat #050a18; color: #f1f4fb; }
-    form { width: min(100%, 380px); padding: 36px 34px 30px; box-sizing: border-box; border: 1px solid #ffffff1f; border-radius: 24px; background: #0a1224; text-align: center; }
-    b { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 30px; }
-    h1 { margin: 18px 0 10px; background: linear-gradient(135deg, #818cf8, #c084fc 40%, #f0abfc); background-clip: text; color: transparent; font-size: 38px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; }
+      background: #050a18; color: #e8ecf5;
+      font: 14px/1.5 Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    form { width: min(100%, 320px); }
+    b { font: 700 26px ui-monospace, Menlo, Consolas, monospace; }
+    h1 { margin: 20px 0 6px; font-size: 26px; line-height: 1.2; }
     p { margin: 0; color: #98a2b8; }
     [role=alert] { margin-top: 16px; color: #ff9fa8; }
-    label { display: block; margin: 24px 0 6px; font-weight: 600; text-align: left; }
-    input, button { width: 100%; height: 46px; box-sizing: border-box; border: 1px solid #ffffff2e; border-radius: 12px; font: inherit; }
-    input { padding: 0 14px; background: #ffffff0f; color: inherit; font-size: 16px; }
-    button { margin-top: 12px; border: 0; border-radius: 32px; background: linear-gradient(135deg, #5558e8, #7c4fe8); color: #fff; font-weight: 600; cursor: pointer; }
+    label { display: block; margin: 24px 0 6px; font-weight: 600; }
+    input, button { width: 100%; height: 42px; box-sizing: border-box; border: 1px solid #36415c; border-radius: 6px; font: inherit; }
+    input { padding: 0 12px; background: #0a1224; color: inherit; font-size: 16px; }
+    button { margin-top: 10px; border-color: #4f46e5; background: #4f46e5; color: #fff; font-weight: 500; cursor: pointer; }
     :focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
   </style>
 </head>
@@ -91,7 +91,7 @@ function askPassword(outgoing, status, next, problem = '') {
   <form method="post" action="${PASSWORD_PATH}?next=${encodeURIComponent(next)}">
     <b>1337</b>
     <h1>Interview room</h1>
-    <p>Test version</p>
+    <p>This is a test version. Use the password you were given.</p>
     ${problem && `<p role="alert">${problem}</p>`}
     <label for="password">Password</label>
     <input type="password" id="password" name="password" autocomplete="current-password" required autofocus>
