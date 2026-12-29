@@ -2,7 +2,7 @@ import { byId } from './dom.js';
 import { html } from './html.js';
 import { icon } from './icons.js';
 
-const TOAST_MS = 4200;
+const TOAST_MS = 6000;
 let toastTimer;
 
 export function openDialog(title, body) {

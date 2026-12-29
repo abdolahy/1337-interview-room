@@ -1,7 +1,7 @@
 import { isBookableDay, isCancellable, SLOT_MINUTES } from '../shared/rules.js';
 import { middayUtc, shiftDay } from '../shared/time.js';
 import { freeRanges } from './availability.js';
-import { pageIntro } from './components.js';
+import { bookButton, pageIntro } from './components.js';
 import { DISCORD_APP_ID, IS_STAFF_PORTAL } from './config.js';
 import { byId, setContent } from './dom.js';
 import { formatClock, formatDay, formatRange, formatWeek } from './format.js';
@@ -17,7 +17,7 @@ const FIRST_VISIBLE_MINUTE = 8 * 60;
 
 const HINT = IS_STAFF_PORTAL
   ? 'Use the arrows to see other weeks. Times are Casablanca time.'
-  : 'Drag over a free time to book it. You can book from tomorrow on. Times are Casablanca time.';
+  : 'Drag over a free time to book it, or tap it on a phone. You can book from tomorrow on. Times are Casablanca time.';
 
 const toPixels = minutes => minutes / SLOT_MINUTES * SLOT_HEIGHT;
 
@@ -37,11 +37,20 @@ export function renderCalendar(main, state) {
         <div class="controls" id="calendar-controls"></div>
       </div>
       <div class="search-results" id="search-results" aria-live="polite"></div>
-      <div class="calendar-scroll" id="calendar-scroll"></div>
+      <div class="calendar-scroll" id="calendar-scroll" tabindex="0" role="region" aria-label="Week"></div>
       <div class="hint">${HINT}</div>
     </section>`);
   updateCalendar(state);
-  byId('calendar-scroll').scrollTop = toPixels(FIRST_VISIBLE_MINUTE);
+  const scroller = byId('calendar-scroll');
+  scroller.scrollTop = toPixels(FIRST_VISIBLE_MINUTE);
+  scrollToToday(scroller, state.now.day);
+}
+
+/** On a phone only two or three days fit, so today comes first. */
+function scrollToToday(scroller, today) {
+  const column = scroller.querySelector(`[data-day="${today}"]`);
+  const hours = scroller.querySelector('.hours');
+  if (column) scroller.scrollLeft = column.offsetLeft - hours.offsetLeft - hours.offsetWidth;
 }
 
 /** Updates the data only, leaving the search box and the scroll position alone. */
@@ -71,7 +80,7 @@ export function scrollToBooking({ day, start }) {
 
 const studentButtons = html`
   <div class="calendar-actions">
-    <button type="button" class="primary" data-action="reserve">Book the room</button>
+    ${bookButton}
     ${DISCORD_APP_ID && html`
       <button type="button" class="secondary" data-action="show-discord">Add to Discord</button>`}
   </div>`;
@@ -135,7 +144,7 @@ function bookingBlock(booking, mine, now) {
   if (!booking.own_id) return block(booking, 'res', 'Taken');
   const reservation = mine.find(({ id }) => id === booking.own_id);
   const canCancel = reservation && isCancellable(reservation, now);
-  return block(booking, 'own', 'My booking', canCancel && cancelCross(reservation));
+  return block(booking, 'own', 'Mine', canCancel && cancelCross(reservation));
 }
 
 const cancelCross = ({ id, day, start, end }) => html`

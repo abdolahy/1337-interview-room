@@ -11,7 +11,7 @@ const LINKS = [
 
 export function showUsefulLinks() {
   openDialog('Useful links', html`
-    <div class="useful-links">${LINKS.map(link => html`
+    <div>${LINKS.map(link => html`
       <a class="useful-link" href="${link.url}" target="_blank" rel="noopener noreferrer">
         <span><strong>${link.title}</strong><small>${link.text}</small></span>
         ${icon('external')}

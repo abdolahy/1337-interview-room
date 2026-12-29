@@ -1,5 +1,5 @@
 import { hasEnded } from '../shared/rules.js';
-import { cancelButton, emptyState, pageIntro } from './components.js';
+import { bookButton, cancelButton, emptyState, pageIntro } from './components.js';
 import { setContent } from './dom.js';
 import { formatDay, formatRange, formatTimestamp } from './format.js';
 import { html } from './html.js';
@@ -13,15 +13,15 @@ export function renderMyBookings(main, { mine, now }) {
     ${pageIntro('My bookings')}
     <section class="records-panel">
       ${upcoming.length
-        ? html`<div class="record-list">${upcoming.map(booking => bookingCard(booking, now))}</div>`
-        : emptyState('You have no bookings', 'Pick a free time on the calendar to make one.')}
+        ? html`<div class="record-list">${upcoming.map(booking => bookingRow(booking, now))}</div>`
+        : emptyState('You have no bookings', 'Pick a free time on the calendar, or use the button.', bookButton)}
     </section>`);
 }
 
-function bookingCard(booking, now) {
+function bookingRow(booking, now) {
   return html`
-    <div class="agenda-row">
-      <div class="agenda-details">
+    <div class="booking-row">
+      <div class="booking-details">
         <strong>${formatDay(booking.day, { weekday: 'long', day: 'numeric', month: 'long' })}</strong>
         <div>${formatRange(booking)}</div>
         <small>Booked on ${formatTimestamp(booking.created_at)}</small>

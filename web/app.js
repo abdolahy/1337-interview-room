@@ -59,7 +59,7 @@ const actions = {
   'shift-week': ({ dataset }) => changeWeek(shiftDay(requestedWeek, Number(dataset.days))),
   'show-booking': ({ dataset }) => showBooking(dataset),
   'reserve': () => reserve(),
-  'confirm-cancel': ({ dataset }) => openCancelDialog(dataset.id),
+  'confirm-cancel': ({ dataset }) => openCancelDialog(state.mine.find(({ id }) => id === dataset.id)),
   'cancel': ({ dataset }) => cancelReservation(dataset.id),
   'export-csv': () => exportCsv(state)
 };
@@ -156,7 +156,8 @@ function reserve(range) {
     showToast('Bocal has to approve your account before you can book.', { isError: true });
     return;
   }
-  openBookingDialog({ today: state.now.day, range, onSubmit: book });
+  // Bookings are loaded for one week only. Outside it, the server still refuses a taken time.
+  openBookingDialog({ today: state.now.day, bookings: state.bookings, range, onSubmit: book });
 }
 
 async function book(booking) {
@@ -209,7 +210,7 @@ async function autoRefresh() {
 
 function showLoadError(error) {
   byId('main').innerHTML = html`
-    <div class="auth-card">
+    <div class="entry-card">
       <h1>The page did not load</h1>
       <p>${error.message}</p>
       <button type="button" class="primary" data-action="reload">Try again</button>

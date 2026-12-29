@@ -13,9 +13,11 @@ class ApiError extends Error {
 export const isSessionExpired = error => error instanceof ApiError && error.status === 401;
 
 async function request(path, options) {
-  const response = await fetch(`/api/${path}`, options);
+  const response = await fetch(`/api/${path}`, options).catch(() => {
+    throw new ApiError('No connection. Check your internet and try again.');
+  });
   const data = await response.json().catch(() => null);
-  if (!response.ok || !data) throw new ApiError(data?.error || 'Request failed', response.status);
+  if (!response.ok || !data) throw new ApiError(data?.error || 'That did not work. Try again.', response.status);
   return data;
 }
 

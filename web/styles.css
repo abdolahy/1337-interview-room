@@ -1,19 +1,21 @@
 /* ---------- Tokens ---------- */
 
-/* The colours come from the 1337 alumni site; the calendar keeps the layout of the 42 Intra. */
+/* Navy and grey, as on the 1337 alumni site. The calendar has the teal and the sizes of the 42 Intra. */
 :root {
-  --page: #f9fafb;
+  --page: #f6f7f9;
   --surface: #fff;
   --text: #0f172a;
   --muted: #5b6478;
-  --line: #dde1ea;
-  --line-soft: #eceef3;
-  --hover: #f0f1f6;
+  --line: #dcdfe6;
+  --line-soft: #eceef2;
+  --hover: #eceff3;
   --input-line: #c3c9d6;
 
-  --accent: #4f46e5;
-  --accent-hover: #4338ca;
-  --accent-text: #4338ca;
+  --button: #17213a;
+  --button-hover: #2c3a5c;
+  --button-text: #fff;
+  --accent: #008889;
+  --accent-text: #00787a;
 
   --bad: #d9808b;
   --bad-text: #b8404c;
@@ -21,16 +23,18 @@
   --notice-line: #f5bc39;
   --notice-text: #7c5512;
 
-  /* Calendar: closed time, someone else's booking, your own, and the time being selected. */
-  --closed: #f1f3f7;
-  --reserved: #dfe4ee;
-  --reserved-line: #a9b3c7;
-  --reserved-text: #334059;
-  --own: #4f46e5;
-  --own-line: #4338ca;
-  --own-text: #fff;
-  --selection: #dcdafb;
-  --selection-text: #372fa8;
+  --calendar: #02c4c7;
+  --calendar-hover: #008889;
+  --closed: #f8f8f8;
+  --reserved: #fbe3e1;
+  --reserved-line: #ed8179;
+  --reserved-text: #a3423a;
+  --own: #c9e9e8;
+  --own-line: #02c4c7;
+  --own-text: #006e70;
+  --selection: #bce8f1;
+  --week-button: #ebebeb;
+  --week-button-text: #79797d;
 
   --header-height: 56px;
 }
@@ -46,7 +50,10 @@
   --hover: #141d33;
   --input-line: #36415c;
 
-  --accent-text: #a5b4fc;
+  --button: #e8ecf5;
+  --button-hover: #c9d1e2;
+  --button-text: #0f172a;
+  --accent-text: #45d0d2;
 
   --bad: #a3525e;
   --bad-text: #ff9fa8;
@@ -55,12 +62,13 @@
   --notice-text: #f0cb8c;
 
   --closed: #060b1a;
-  --reserved: #27324c;
-  --reserved-line: #45536f;
-  --reserved-text: #d5dcea;
-  --own-line: #818cf8;
-  --selection: #2b2a6b;
-  --selection-text: #dcdcff;
+  --reserved: #4d2b2c;
+  --reserved-text: #ffc9c4;
+  --own: #0f4a4c;
+  --own-text: #b9f1f1;
+  --selection: #1f5a66;
+  --week-button: #1b2640;
+  --week-button-text: #c3c8d4;
 }
 
 /* ---------- Base ---------- */
@@ -81,6 +89,12 @@ body {
   margin: 0;
 }
 
+h1 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
 h2 {
   margin: 0;
   font-size: 16px;
@@ -98,8 +112,11 @@ a {
   text-decoration: none;
 }
 
-.muted {
+small {
+  display: block;
+  margin-top: 2px;
   color: var(--muted);
+  font-size: 12px;
 }
 
 .hidden {
@@ -158,14 +175,14 @@ button:disabled {
 }
 
 .primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: var(--button);
+  background: var(--button);
+  color: var(--button-text);
 }
 
 .primary:hover {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover);
+  border-color: var(--button-hover);
+  background: var(--button-hover);
 }
 
 .secondary {
@@ -236,9 +253,11 @@ select:focus {
 }
 
 .error {
-  display: none;
-  padding: 8px 0;
   color: var(--bad-text);
+}
+
+.error:not(:empty) {
+  padding: 8px 0;
 }
 
 /* ---------- Header ---------- */
@@ -296,8 +315,8 @@ header {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--accent);
-  color: #fff;
+  background: var(--button);
+  color: var(--button-text);
   font-weight: 600;
 }
 
@@ -382,6 +401,7 @@ header {
   gap: 2px;
   padding: 16px 10px;
   border-right: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .nav button {
@@ -403,6 +423,10 @@ header {
   background: var(--hover);
   color: var(--text);
   font-weight: 600;
+}
+
+.nav button.on .icon {
+  color: var(--accent-text);
 }
 
 .nav .icon {
@@ -429,12 +453,6 @@ header {
   align-items: baseline;
   gap: 2px 14px;
   margin-bottom: 14px;
-}
-
-h1 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
 }
 
 .banner {
@@ -465,27 +483,25 @@ body.signed-out .layout {
 }
 
 body.signed-out .main {
-  max-width: none;
   display: grid;
   place-items: center;
   min-height: 100vh;
   min-height: 100dvh;
+  max-width: none;
   padding: 16px;
 }
 
-.login-card,
-.auth-card {
+.entry-card {
   width: min(100%, 320px);
 }
 
-.login-card h1 {
+.entry-card h1 {
   margin: 20px 0 6px;
   font-size: 26px;
 }
 
-.login-card .primary,
-.login-card .secondary,
-.auth-card .primary {
+.entry-card .primary,
+.entry-card .secondary {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -495,21 +511,20 @@ body.signed-out .main {
   font-size: 14px;
 }
 
-.login-card p ~ .primary,
-.auth-card .primary {
+.entry-card p ~ .primary {
   margin-top: 24px;
 }
 
-.login-card .logo b {
+.entry-card .logo b {
   font-size: 26px;
 }
 
-.login-card .login-note {
+.login-note {
   margin-top: 20px;
   font-size: 12px;
 }
 
-.login-card .login-error {
+.login-error {
   margin-top: 16px;
   color: var(--bad-text);
 }
@@ -522,20 +537,29 @@ body.signed-out .main {
 
 /* ---------- Calendar ---------- */
 
+/* The Intra uses Futura PT. Futura comes with macOS and iOS; other systems use the next match. */
 .calendar-panel {
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: center;
   min-height: 380px;
-}
-
-.example {
-  padding: 8px 10px;
+  padding: 20px 24px 10px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--hover);
-  color: var(--text);
-  font-size: 12px;
+  background: var(--surface);
+}
+
+.calendar-panel > * {
+  width: 100%;
+  max-width: 900px;
+}
+
+.calendar-head h2,
+.controls,
+.calendar-scroll {
+  color: var(--calendar);
+  font-family: "Futura PT", Jost, Futura, "Century Gothic", Helvetica, Arial, sans-serif;
 }
 
 /* Equal outer columns keep the week title in the centre. */
@@ -548,25 +572,14 @@ body.signed-out .main {
 }
 
 .calendar-head h2 {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 500;
 }
 
 .calendar-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-
-.calendar-actions .secondary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.calendar-actions .icon {
-  width: 15px;
-  height: 15px;
 }
 
 .student-search {
@@ -614,19 +627,34 @@ body.signed-out .main {
 
 .today-button,
 .navbtn {
-  height: 32px;
-  border: 1px solid var(--input-line);
-  border-radius: 6px;
+  height: 30px;
+  border-radius: 2px;
 }
 
 .today-button {
-  padding: 0 16px;
+  padding: 0 22px;
+  background: var(--calendar);
+  color: #fff;
+}
+
+.today-button:disabled {
+  opacity: .65;
+}
+
+.today-button:hover:enabled {
+  background: var(--calendar-hover);
 }
 
 .navbtn {
   display: grid;
   place-items: center;
-  width: 36px;
+  width: 46px;
+  background: var(--week-button);
+  color: var(--week-button-text);
+}
+
+.navbtn:hover {
+  background: var(--line);
 }
 
 .navbtn .icon {
@@ -635,24 +663,17 @@ body.signed-out .main {
   stroke-width: 2.4;
 }
 
-.today-button:hover:enabled,
-.navbtn:hover {
-  background: var(--hover);
-}
-
 .calendar-scroll {
   flex: 1;
   min-height: 0;
   max-height: 664px;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--surface);
 }
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: 84px repeat(7, minmax(96px, 1fr));
+  grid-template-columns: 80px repeat(7, minmax(90px, 1fr));
   /* As wide as its columns, so the hours stay in view when scrolling sideways. */
   min-width: max-content;
 }
@@ -665,14 +686,10 @@ body.signed-out .main {
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 35px;
   text-align: center;
   white-space: nowrap;
-}
-
-.day-head[aria-current] {
-  color: var(--accent-text);
 }
 
 .corner {
@@ -697,7 +714,6 @@ body.signed-out .main {
 .hour {
   height: calc(var(--slot-height) * 4);
   padding-top: 5px;
-  color: var(--muted);
   text-align: center;
 }
 
@@ -746,7 +762,7 @@ body.signed-out .main {
 }
 
 .cellblock.open:hover {
-  background: var(--hover);
+  background: #02c4c714;
 }
 
 .cellblock.res {
@@ -784,8 +800,8 @@ body.signed-out .main {
 .slot-x:hover,
 .slot-x:focus-visible {
   outline: 0;
-  background: #fff;
-  color: #3730a3;
+  background: var(--own-text);
+  color: var(--own);
 }
 
 .selection {
@@ -798,7 +814,7 @@ body.signed-out .main {
   border: 1px solid var(--own-line);
   border-radius: 3px;
   background: var(--selection);
-  color: var(--selection-text);
+  color: var(--own-text);
   font-size: 11px;
   line-height: 14px;
   white-space: nowrap;
@@ -809,6 +825,7 @@ body.signed-out .main {
   padding-top: 8px;
   color: var(--muted);
   font-size: 12px;
+  text-align: center;
 }
 
 /* ---------- Bookings & records ---------- */
@@ -816,28 +833,28 @@ body.signed-out .main {
 .records-panel {
   display: flex;
   flex-direction: column;
-  max-height: 100%;
+  min-height: 0;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
 }
 
-.agenda-row {
+.booking-row {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
+  padding: 12px 0;
 }
 
-.agenda-details {
+.booking-row + .booking-row {
+  border-top: 1px solid var(--line-soft);
+}
+
+.booking-details {
   flex: 1;
   min-width: 0;
   line-height: 1.5;
-}
-
-.agenda-details small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .record-list,
@@ -846,19 +863,20 @@ body.signed-out .main {
   overflow: auto;
 }
 
-.status {
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.status.bad {
+.cancelled {
+  margin-left: 6px;
   color: var(--bad-text);
+  font-size: 12px;
 }
 
 .empty {
   padding: 16px 0;
   color: var(--muted);
+}
+
+.empty .primary {
+  display: block;
+  margin-top: 14px;
 }
 
 .empty strong {
@@ -879,6 +897,15 @@ body.signed-out .main {
   min-width: 180px;
 }
 
+.filter-row select {
+  width: auto;
+}
+
+.filter-row [type=date] {
+  flex: 0 1 155px;
+  min-width: 145px;
+}
+
 .records-table {
   width: 100%;
   min-width: 480px;
@@ -890,7 +917,7 @@ body.signed-out .main {
   top: 0;
   padding: 8px;
   border-bottom: 1px solid var(--line);
-  background: var(--page);
+  background: var(--surface);
   color: var(--muted);
   font-weight: 500;
   text-align: left;
@@ -900,13 +927,6 @@ body.signed-out .main {
   padding: 9px 8px;
   border-bottom: 1px solid var(--line-soft);
   white-space: nowrap;
-}
-
-.records-table small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 11px;
 }
 
 /* ---------- Dialogs & toast ---------- */
@@ -972,27 +992,31 @@ dialog::backdrop {
   border-radius: 6px;
 }
 
+.dialog-body > p + p,
+.dialog-body > pre {
+  margin: 8px 0 0;
+}
+
+.example {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--hover);
+  font-size: 12px;
+}
+
 .useful-link {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 12px 0;
-  border-top: 1px solid var(--line);
 }
 
-.useful-link:first-child {
-  border-top: 0;
+.useful-link + .useful-link {
+  border-top: 1px solid var(--line-soft);
 }
 
 .useful-link:hover strong {
   color: var(--accent-text);
-}
-
-.useful-link small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .useful-link .icon {
@@ -1034,14 +1058,10 @@ dialog::backdrop {
     display: none;
   }
 
-  .layout,
-  .main {
-    height: auto;
-  }
-
   /* The menu becomes a row under the header. */
   .layout {
     display: block;
+    height: auto;
   }
 
   .nav {
@@ -1063,8 +1083,17 @@ dialog::backdrop {
 
   .main {
     display: block;
-    padding: 16px 14px;
+    height: auto;
+    padding: 16px 10px;
     overflow: visible;
+  }
+
+  .calendar-panel {
+    padding: 14px 10px 10px;
+  }
+
+  .records-panel {
+    padding: 12px 14px;
   }
 
   .calendar-head {
@@ -1081,8 +1110,8 @@ dialog::backdrop {
 
   .calendar-scroll {
     flex: none;
-    height: calc(100vh - 345px);
-    height: calc(100dvh - 345px);
+    height: calc(100vh - 365px);
+    height: calc(100dvh - 365px);
     min-height: 300px;
   }
 
