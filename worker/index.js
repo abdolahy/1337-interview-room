@@ -4,6 +4,7 @@ import { demoSignIn, demoSignOut } from './auth/demo.js';
 import { handleIntraRoute } from './auth/intra42.js';
 import { fromBase64 } from './bytes.js';
 import { isDemo } from './config.js';
+import { publicAppId } from './discord/config.js';
 import { handleInteraction } from './discord/interactions.js';
 import { deliverReminders } from './discord/reminders.js';
 import { fail } from './http.js';
@@ -26,7 +27,8 @@ const staticHeaders = type => ({
 });
 
 function servePage(env) {
-  return new Response(PAGE.replace('__DEMO_MODE__', String(isDemo(env))), {
+  const page = PAGE.replace('__DEMO_MODE__', String(isDemo(env))).replace('__DISCORD_APP__', publicAppId(env));
+  return new Response(page, {
     headers: {
       ...staticHeaders('text/html; charset=utf-8'),
       'cache-control': 'no-store',

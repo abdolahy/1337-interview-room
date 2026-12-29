@@ -6,6 +6,19 @@ export const MAX_PER_MINUTE = 10;
 /** Needed to store who owns a Discord booking without storing their ID. */
 export const hasDataKey = env => fromHex(env.DISCORD_DATA_KEY)?.length === 32;
 
+/**
+ * The public ID that Discord's install link needs, or '' when the bot is off. It is
+ * the first part of the bot token; the secret parts never leave the server.
+ */
+export function publicAppId(env) {
+  try {
+    const id = atob(env.DISCORD_BOT_TOKEN.split('.')[0]);
+    return hasDataKey(env) && isDiscordId(id) ? id : '';
+  } catch {
+    return '';
+  }
+}
+
 /** Whether Discord may call this server's public address. */
 export const isEndpointEnabled = env =>
   env.DISCORD_ENABLED === '1' && Boolean(env.DISCORD_PUBLIC_KEY) && hasDataKey(env);

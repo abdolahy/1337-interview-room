@@ -584,6 +584,14 @@ body.signed-out .main {
   max-width: 900px;
 }
 
+.example {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--closed);
+  color: var(--text);
+  font-size: 12px;
+}
+
 /* Equal outer columns keep the week title in the centre. */
 .calendar-head {
   display: grid;
@@ -599,8 +607,21 @@ body.signed-out .main {
   text-transform: none;
 }
 
-.calendar-head .secondary {
-  justify-self: start;
+.calendar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.calendar-actions .secondary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.calendar-actions .icon {
+  width: 15px;
+  height: 15px;
 }
 
 .student-search {

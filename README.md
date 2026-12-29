@@ -45,6 +45,8 @@ To get later changes, run `git pull` and start the app again.
 2. Drag across free time on the calendar, or choose **Reserve the room**.
 3. Accept the room rules and confirm. Your booking appears on the calendar and in **My bookings**, where you can cancel it.
 
+When the optional [Discord bot](discord-app/README.md) is running, **Add to Discord** next to **Reserve the room** adds it to your Discord account.
+
 ### As Bocal staff
 
 1. Sign out, then choose **Sign in as staff**.

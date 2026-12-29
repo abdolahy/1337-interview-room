@@ -2,7 +2,7 @@ import { isBookableDay, isCancellable, SLOT_MINUTES } from '../shared/rules.js';
 import { middayUtc, shiftDay } from '../shared/time.js';
 import { freeRanges } from './availability.js';
 import { pageIntro } from './components.js';
-import { IS_STAFF_PORTAL } from './config.js';
+import { DISCORD_APP_ID, IS_STAFF_PORTAL } from './config.js';
 import { byId, setContent } from './dom.js';
 import { formatClock, formatDay, formatRange, formatWeek } from './format.js';
 import { html } from './html.js';
@@ -32,7 +32,7 @@ export function renderCalendar(main, state) {
       <div class="calendar-head">
         ${IS_STAFF_PORTAL
           ? studentSearch(state)
-          : html`<button type="button" class="secondary" data-action="reserve">Reserve the room</button>`}
+          : studentButtons}
         <h2 id="calendar-week"></h2>
         <div class="controls" id="calendar-controls"></div>
       </div>
@@ -68,6 +68,13 @@ export function scrollToBooking({ day, start }) {
     inner.top - outer.top - (outer.height - inner.height) / 2
   );
 }
+
+const studentButtons = html`
+  <div class="calendar-actions">
+    <button type="button" class="secondary" data-action="reserve">Reserve the room</button>
+    ${DISCORD_APP_ID && html`
+      <button type="button" class="secondary" data-action="show-discord">${icon('chat')}Add to Discord</button>`}
+  </div>`;
 
 const uniqueLogins = rows => [...new Set(rows.map(intraLogin))].sort();
 

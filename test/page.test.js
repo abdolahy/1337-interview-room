@@ -77,6 +77,17 @@ test('a file that the browser already has is not sent again', async t => {
   assert.equal((await site.get('/assets/app.js', { 'if-none-match': '"old"' })).status, 200);
 });
 
+test('the page offers the Discord app only while the bot is on, without its token', async t => {
+  const appId = '123456789012345678';
+  const token = `${btoa(appId)}.secret.part`;
+  const pageWith = async settings => (await createSite(t, { ...DEMO_ENV, ...settings }).get('/')).text();
+  const page = await pageWith({ DISCORD_BOT_TOKEN: token, DISCORD_DATA_KEY: 'a'.repeat(64) });
+  assert.match(page, new RegExp(`data-discord-app="${appId}"`));
+  assert.doesNotMatch(page, /secret/);
+  assert.match(await pageWith({}), /data-discord-app=""/);
+  assert.match(await pageWith({ DISCORD_BOT_TOKEN: 'not a token', DISCORD_DATA_KEY: 'a'.repeat(64) }), /data-discord-app=""/);
+});
+
 test('unknown addresses are not found', async t => {
   const site = createSite(t);
   for (const path of ['/unknown', '/assets/unknown.js', '/assets/constructor']) {
