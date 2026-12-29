@@ -1,15 +1,14 @@
 // Small pieces of markup used by more than one page.
 
 import { isCancellable } from '../shared/rules.js';
-import { IS_DEMO, ROOM_LOCATION } from './config.js';
+import { IS_DEMO } from './config.js';
 import { html } from './html.js';
 import { icon } from './icons.js';
 
+/** The heading is for screen readers; each card shows its own title. */
 export const pageIntro = title => html`
-  <div class="page-intro">
-    <h1>${title}</h1>
-    <span class="pill">${IS_DEMO ? 'Test mode · No real reservations' : ROOM_LOCATION}</span>
-  </div>`;
+  ${IS_DEMO && html`<div class="demo-note">Test mode · No real reservations</div>`}
+  <h1 class="sr-only">${title}</h1>`;
 
 export const emptyState = (title, hint) => html`
   <div class="empty">${icon('calendar')}<strong>${title}</strong>${hint}</div>`;

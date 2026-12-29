@@ -1,5 +1,5 @@
 import { post } from './api.js';
-import { IS_DEMO, IS_STAFF_PORTAL, ROOM_LOCATION } from './config.js';
+import { IS_DEMO, IS_STAFF_PORTAL } from './config.js';
 import { showToast } from './dialog.js';
 import { byId } from './dom.js';
 import { html } from './html.js';
@@ -35,9 +35,9 @@ export function showSignIn() {
   byId('main').innerHTML = html`
     <button type="button" class="theme-toggle login-theme" data-action="toggle-theme"></button>
     <div class="login-card panel">
-      <div class="logo"><b>1337</b></div>
+      <div class="logo">1337</div>
       <h1>Interview room</h1>
-      <span class="pill">${ROOM_LOCATION}</span>
+      <p>Working Space · Opposite C4</p>
       ${error && html`<p class="login-error" role="alert">${error}</p>`}
       ${IS_DEMO ? demoButtons : intraLinks}
       ${IS_DEMO && html`<p class="login-note">Private demo · Test accounts only</p>`}

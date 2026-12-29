@@ -1,8 +1,8 @@
 // A classic script loaded in <head>, so the saved theme applies before first paint.
 (() => {
-  let theme = 'dark';
+  let theme = 'light';
   try {
-    theme = localStorage.getItem('theme') || theme;
+    theme = localStorage.getItem('room-theme') || theme;
   } catch {
     // Storage can be blocked; the default theme still works.
   }
