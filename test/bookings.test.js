@@ -21,11 +21,10 @@ function createBookingSite(t) {
   return { ...site, book, bookId, findReservation };
 }
 
-test('a booking is saved and the Bocal notice is recorded automatically', async t => {
+test('a booking is saved for its student', async t => {
   const site = createBookingSite(t);
   const saved = site.findReservation(await site.bookId(student));
   assert.deepEqual([saved.uid, saved.day, saved.start, saved.end], ['student', TOMORROW, 600, 645]);
-  assert.ok(saved.notified_at);
 });
 
 test('the room is available all day without staff opening it', async t => {

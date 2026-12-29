@@ -62,5 +62,4 @@ test('demo bookings never reach the real tables', async t => {
   assert.equal(rows[0].login, 'teststudent');
   assert.equal(countRows(site, 'demo_reservations'), 1);
   assert.equal(countRows(site, 'reservations'), 0);
-  assert.equal(countRows(site, 'availability'), 0);
 });

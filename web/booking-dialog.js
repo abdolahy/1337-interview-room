@@ -1,4 +1,4 @@
-import { DAY_MINUTES, SLOT_MINUTES } from '../shared/rules.js';
+import { DAY_MINUTES, MAX_DAYS_AHEAD, SLOT_MINUTES } from '../shared/rules.js';
 import { shiftDay } from '../shared/time.js';
 import { openDialog } from './dialog.js';
 import { byId } from './dom.js';
@@ -21,7 +21,7 @@ export function openBookingDialog({ today, range, onSubmit }) {
     start: DEFAULT_START,
     end: DEFAULT_START + DEFAULT_DURATION
   };
-  openDialog('Reserve interview room', bookingForm({ firstDay: tomorrow, day, start, end }));
+  openDialog('Reserve interview room', bookingForm({ firstDay: tomorrow, lastDay: shiftDay(today, MAX_DAYS_AHEAD), day, start, end }));
 
   const form = byId('booking-form');
   keepDuration(form.elements.start, form.elements.end);
@@ -31,12 +31,12 @@ export function openBookingDialog({ today, range, onSubmit }) {
   });
 }
 
-const bookingForm = ({ firstDay, day, start, end }) => html`
+const bookingForm = ({ firstDay, lastDay, day, start, end }) => html`
   <p>Pick a date, start time and interview duration.</p>
   <form id="booking-form">
     <div class="field">
       <label for="day">Date</label>
-      <input id="day" type="date" required min="${firstDay}" value="${day}">
+      <input id="day" type="date" required min="${firstDay}" max="${lastDay}" value="${day}">
     </div>
     <div class="formrow">
       <div class="field">

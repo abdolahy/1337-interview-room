@@ -65,22 +65,22 @@ export async function seedDemoData(env, date = new Date()) {
 async function addProfiles({ run }, date) {
   for (const { uid, login, role } of PROFILES) {
     await run(
-      `INSERT OR IGNORE INTO profiles(uid, email, login, intra_login, role, approved, created_at)
-       VALUES (?, '', ?, ?, ?, 1, ?)`,
+      `INSERT OR IGNORE INTO profiles(uid, login, intra_login, role, approved, created_at)
+       VALUES (?, ?, ?, ?, 1, ?)`,
       uid, uid, login, role, date.toISOString()
     );
   }
 }
 
 /** Each sample was booked two days ahead and, if cancelled, cancelled one day ahead. */
-async function addSamples({ run }, samples, today) {
+async function addSamples(db, samples, today) {
   for (const { uid, daysFromNow, start, end, isCancelled } of samples) {
     const day = shiftDay(today, daysFromNow);
     const daysBefore = count => campusInstant(shiftDay(day, -count), start).toISOString();
     const id = `sample-${crypto.randomUUID()}`;
-    const wasAdded = await insertBooking(run, { id, uid, day, start, end, createdAt: daysBefore(2) });
-    if (wasAdded && isCancelled) {
-      await cancelBooking(run, { id, cancelledBy: uid, cancelledAt: daysBefore(1) });
+    const problem = await insertBooking(db, { id, uid, day, start, end, createdAt: daysBefore(2) });
+    if (!problem && isCancelled) {
+      await cancelBooking(db.run, { id, cancelledBy: uid, cancelledAt: daysBefore(1) });
     }
   }
 }

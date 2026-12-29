@@ -1,5 +1,5 @@
 import { formatMinute, campusNow } from '../../shared/time.js';
-import { insertBooking, queries } from '../bookings.js';
+import { insertBooking, LIMIT_MESSAGE, queries } from '../bookings.js';
 import { areRemindersEnabled, isDiscordId } from './config.js';
 import { encryptRecipient, ownerUid } from './privacy.js';
 import { parseRequest } from './request-parser.js';
@@ -20,8 +20,8 @@ export async function reserveFromText(env, { discordId, requestId, text }) {
   const uid = await ownerUid(env, discordId);
   const createdAt = new Date().toISOString();
   await run(
-    `INSERT OR IGNORE INTO profiles(uid, email, login, intra_login, role, approved, created_at)
-     VALUES (?, '', ?, ?, 'student', 0, ?)`,
+    `INSERT OR IGNORE INTO profiles(uid, login, intra_login, role, approved, created_at)
+     VALUES (?, ?, ?, 'student', 0, ?)`,
     uid, uid, request.login, createdAt
   );
   const owner = await first('SELECT intra_login FROM profiles WHERE uid = ?', uid);
@@ -32,9 +32,9 @@ export async function reserveFromText(env, { discordId, requestId, text }) {
   const id = `discord-${requestId}`;
   const remindersEnabled = areRemindersEnabled(env);
   if (!await first('SELECT id FROM reservations WHERE id = ? AND uid = ?', id, uid)) {
-    if (!await insertBooking(run, { id, uid, ...request, createdAt })) {
-      return 'That time is unavailable or already reserved. Choose another time.';
-    }
+    const problem = await insertBooking({ first, run }, { id, uid, ...request, createdAt });
+    if (problem === 'limit') return LIMIT_MESSAGE;
+    if (problem) return 'That time is unavailable or already reserved. Choose another time.';
     if (remindersEnabled) {
       await run(
         'INSERT OR IGNORE INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, ?, ?)',
@@ -46,7 +46,7 @@ export async function reserveFromText(env, { discordId, requestId, text }) {
 
   return [
     `Reserved: ${request.day} ${formatMinute(request.start)}–${formatMinute(request.end)}. Reference: ${id}`,
-    'Bocal notice is recorded automatically.',
+    'Bocal sees it on the staff page.',
     'Collect the key 30 minutes before and return it immediately afterward. ' + (remindersEnabled
       ? 'A private DM reminder is scheduled one hour before your interview. Your encrypted delivery ID is removed afterward.'
       : 'Private reminders are not enabled yet.')

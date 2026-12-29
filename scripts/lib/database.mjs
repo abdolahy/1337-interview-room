@@ -17,6 +17,8 @@ export function openDatabase(path) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const sqlite = new DatabaseSync(path);
   sqlite.exec('PRAGMA foreign_keys = ON');
+  // Wait instead of failing when a second copy of the app uses the same file.
+  sqlite.exec('PRAGMA busy_timeout = 5000');
   applyMigrations(sqlite);
   return { sqlite, DB: createD1Adapter(sqlite) };
 }

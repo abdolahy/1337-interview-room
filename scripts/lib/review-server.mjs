@@ -8,7 +8,9 @@ export const REVIEWER_EMAIL = 'reviewer@example.invalid';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
-export function createReviewServer(env) {
+export function createReviewServer(settings) {
+  // respond() replaces the platform headers itself, so they can be trusted here.
+  const env = { ...settings, TRUST_PLATFORM_SIGN_IN: '1' };
   return http.createServer(async (incoming, outgoing) => {
     try {
       await respond(env, incoming, outgoing);

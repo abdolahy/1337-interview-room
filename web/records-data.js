@@ -60,6 +60,6 @@ export function bookingsInWeek(rows, firstDay) {
 
 /** A leading apostrophe stops spreadsheets from running a value as a formula. */
 function csvCell(value) {
-  const text = String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""');
+  const text = String(value ?? '').replace(/^(?=[\t\r\n]|\s*[=+\-@])/, "'").replaceAll('"', '""');
   return `"${text}"`;
 }

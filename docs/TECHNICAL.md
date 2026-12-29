@@ -38,6 +38,7 @@ The browser asks the server for data and draws the page. The browser hides actio
 | `worker/index.js` | Sends each request to the right part |
 | `worker/api.js` | API routes and who may use them |
 | `worker/bookings.js` | Database access, creating and cancelling bookings |
+| `worker/rate-limit.js` | Slows down accounts that send too many requests |
 | `worker/auth/` | 42 Intra sign-in, test accounts and sessions |
 | `worker/discord/` | Discord bookings, commands, reminders and staff notices |
 | `drizzle/` | Database migrations, applied in order |
@@ -64,11 +65,11 @@ Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 | Table | Contents |
 | --- | --- |
 | `profiles` | Intra login, role and approval |
-| `reservations` | Day, start, end, who booked, and when it was created, notified and cancelled |
+| `reservations` | Day, start, end, who booked, when it was created, and when and by whom it was cancelled |
 | `intra_sessions` | A hash of each session token and its expiry |
 | `discord_reminders` | Encrypted Discord recipient, removed after delivery |
 
-Times are minutes since midnight and days are `YYYY-MM-DD`, always in campus time. Morocco has used GMT all year since September 2026, so the app uses GMT directly instead of relying on each computer's time zone data (see `shared/time.js`). Demo mode uses separate `demo_` tables for reservations and reminders. The app does not collect email addresses: Intra sends one at sign-in and it is ignored. The `availability` and `staff_invites` tables, and the `email`, `collected_`, `returned_` and `attendance` columns, come from earlier versions and are unused.
+Times are minutes since midnight and days are `YYYY-MM-DD`, always in campus time. Morocco has used GMT all year since September 2026, so the app uses GMT directly instead of relying on each computer's time zone data (see `shared/time.js`). Demo mode uses separate `demo_` tables for reservations and reminders. The app does not collect email addresses: Intra sends one at sign-in and it is ignored.
 
 Locally, data is stored in `.data/`, which Git ignores.
 
@@ -79,7 +80,11 @@ Locally, data is stored in `.data/`, which Git ignores.
 - Sessions last 12 hours in cookies that page scripts cannot read. The database holds only a hash of the token.
 - Student and staff sessions are separate: one does not open the other's page.
 - Requests that change data must come from the site itself.
-- The page may only run scripts served by the site, and text from users is escaped before display.
+- The page may only run scripts served by the site, and text from users is escaped before display. Other sites cannot show it in a frame.
+- Every value reaches the database as a bound parameter, never as part of the SQL text.
+- CSV cells that a spreadsheet could run as a formula are exported as plain text.
+- Request bodies over 10 KB are refused. An account can send 300 requests a minute, or 10 on Discord. These counts are kept in memory by each server instance.
+- The hosting platform's sign-in headers are ignored unless `TRUST_PLATFORM_SIGN_IN=1` is set, because a browser could forge them. The local server sets it and replaces the headers itself.
 - Discord user IDs are stored only as a keyed hash or encrypted.
 - The local server accepts connections from the same computer only and **must not be exposed to a network**, because it simulates the sign-in gate.
 
@@ -89,7 +94,7 @@ Locally, data is stored in `.data/`, which Git ignores.
 npm test
 ```
 
-The tests run the real server code against a temporary in-memory database. They cover booking rules, conflicts, access control, sign-in, Discord requests and the browser's logic. 42 Intra and Discord are simulated.
+The tests run the real server code against a temporary in-memory database. They cover booking rules, conflicts, access control, sign-in, Discord requests and the browser's logic. `test/security.test.js` tries to break in: SQL and script injection, forged identities, oversized input and floods. 42 Intra and Discord are simulated.
 
 ## Before a real deployment
 
@@ -97,6 +102,7 @@ The tests run the real server code against a temporary in-memory database. They 
 2. Register a 42 Intra application and set the variables in `.env.example`, with `DEMO_MODE` unset.
 3. Check the sign-in callback, and the staff and campus checks, with real test accounts.
 4. Apply the migrations in `drizzle/` to the production database.
-5. Make sure the host removes any `oai-authenticated-*` headers sent by browsers. The server trusts them as the host's own sign-in gate.
+5. Leave `TRUST_PLATFORM_SIGN_IN` unset. Set it only if the host has its own sign-in gate and replaces any `oai-authenticated-*` headers sent by browsers.
 6. Serve the site over HTTPS, which installing it as an app also requires.
-7. Set up backups, a retention period and an owner for the service.
+7. Limit requests per address at the host, because the app's own limits only cover signed-in accounts.
+8. Set up backups, a retention period and an owner for the service.

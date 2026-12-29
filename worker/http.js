@@ -1,3 +1,5 @@
+const MAX_JSON_BYTES = 10_000;
+
 export const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(data), {
   status,
   headers: {
@@ -7,6 +9,9 @@ export const json = (data, status = 200, headers = {}) => new Response(JSON.stri
     ...headers
   }
 });
+
+export const tooManyRequests = () =>
+  json({ error: 'Too many requests. Wait a minute and try again.' }, 429, { 'retry-after': '60' });
 
 export const fail = (message, status = 400) => json({ error: message }, status);
 
@@ -23,10 +28,23 @@ export function redirect(location, cookies = []) {
 /** Browsers always send Origin on POST, so this blocks cross-site requests. */
 export const isSameOrigin = (req, url) => req.headers.get('origin') === url.origin;
 
-/** Parsed JSON object, or null when the body is anything else. */
+/** The request body, or null when it is larger than `maxBytes`. Stops reading at the limit. */
+export async function readText(req, maxBytes) {
+  const decoder = new TextDecoder();
+  let text = '';
+  let size = 0;
+  for await (const chunk of req.body ?? []) {
+    size += chunk.length;
+    if (size > maxBytes) return null;
+    text += decoder.decode(chunk, { stream: true });
+  }
+  return text + decoder.decode();
+}
+
+/** Parsed JSON object, or null when the body is anything else or too large. */
 export async function readJsonObject(req) {
   try {
-    const body = await req.json();
+    const body = JSON.parse(await readText(req, MAX_JSON_BYTES));
     return body && typeof body === 'object' && !Array.isArray(body) ? body : null;
   } catch {
     return null;

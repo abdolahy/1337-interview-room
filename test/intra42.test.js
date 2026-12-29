@@ -177,6 +177,6 @@ test('a session expires after twelve hours', async t => {
 test('the email that Intra sends is neither stored nor returned', async t => {
   const site = createSite(t, INTRA_ENV);
   const { headers } = await signIn(t, site, STUDENT);
-  assert.equal(site.sqlite.prepare('SELECT email FROM profiles').get().email, '');
+  assert.doesNotMatch(JSON.stringify(site.sqlite.prepare('SELECT * FROM profiles').all()), /@/);
   assert.doesNotMatch(await (await site.get('/api/session', headers)).text(), /email|@/);
 });

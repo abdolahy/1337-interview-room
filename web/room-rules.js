@@ -3,7 +3,7 @@ import { html } from './html.js';
 
 const RULES = [
   ['Reserve in advance', 'Book at least one calendar day in advance. The room is reserved on a first-come, first-served basis.'],
-  ['Bocal notification', 'Bocal is notified automatically when you reserve.'],
+  ['Bocal notification', 'Bocal sees your reservation on the staff page straight away.'],
   ['Collect the key 30 minutes before', 'Visit the Bocal with your booking and collect the key.'],
   ['Return the key immediately afterward', 'Return the key to Bocal as soon as your interview finishes.'],
   ['Cancel if you cannot come', 'Cancel your booking before it starts, so that someone else can use the room.']

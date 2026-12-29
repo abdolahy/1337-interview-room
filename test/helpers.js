@@ -1,6 +1,7 @@
 import { openDatabase } from '../scripts/lib/database.mjs';
 import { campusInstant } from '../scripts/lib/demo-data.mjs';
 import worker from '../worker/index.js';
+import { resetRateLimits } from '../worker/rate-limit.js';
 
 export const ORIGIN = 'https://rooms.test';
 export const YESTERDAY = '2026-06-14';
@@ -33,7 +34,8 @@ export function createSite(t, settings = {}) {
   setCampusTime(t, TODAY, NOON);
   const { sqlite, DB } = openDatabase(':memory:');
   t.after(() => sqlite.close());
-  const env = { DB, ...settings };
+  resetRateLimits();
+  const env = { DB, TRUST_PLATFORM_SIGN_IN: '1', ...settings };
   const send = (path, init) => worker.fetch(new Request(ORIGIN + path, init), env);
   return {
     env,
@@ -71,15 +73,15 @@ export const cookiePair = (response, name) => response.headers.getSetCookie()
 
 export function addProfile({ sqlite }, { uid, login = uid, role = 'student', approved = 1 }) {
   sqlite.prepare(
-    `INSERT INTO profiles(uid, email, login, role, approved, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(uid, `${login}@example.invalid`, login, role, approved, new Date().toISOString());
+    `INSERT INTO profiles(uid, login, role, approved, created_at)
+     VALUES (?, ?, ?, ?, ?)`
+  ).run(uid, login, role, approved, new Date().toISOString());
 }
 
 /** Stores a reservation directly, for states that the API cannot create. */
 export function addReservation({ sqlite, env }, fields) {
   const createdAt = new Date().toISOString();
-  const row = { created_at: createdAt, notified_at: createdAt, ...fields };
+  const row = { created_at: createdAt, ...fields };
   const names = Object.keys(row);
   sqlite.prepare(
     `INSERT INTO ${env.DEMO_MODE === '1' ? 'demo_reservations' : 'reservations'}(${names.join(', ')})

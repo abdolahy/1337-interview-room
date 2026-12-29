@@ -1,4 +1,4 @@
-import { isBookableDay, isValidRange } from '../../shared/rules.js';
+import { bookableDayError, isValidRange } from '../../shared/rules.js';
 import { isValidDay } from '../../shared/time.js';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -62,9 +62,8 @@ export function parseRequest(text, now) {
 
   if (!/^[a-z][a-z0-9_-]{1,19}$/.test(login)) return { error: 'Enter your own valid Intra login.' };
   if (!day) return { error: 'Enter a valid date, e.g. 30 dec 2026 or 2026-12-30.' };
-  if (!isBookableDay(day, now)) {
-    return { error: 'Book at least one calendar day before the interview.' };
-  }
+  const dayError = bookableDayError(day, now);
+  if (dayError) return { error: dayError };
   if (!isValidRange(day, start, end)) {
     return { error: 'Choose a valid range in 15-minute increments, with the end after the start.' };
   }

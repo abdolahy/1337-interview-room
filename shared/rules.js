@@ -1,10 +1,11 @@
 // Room rules shared by the server, which enforces them, and the browser, which
 // uses them to decide what to offer. `now` is always { day, minute } in campus time.
 
-import { isValidDay } from './time.js';
+import { isValidDay, shiftDay } from './time.js';
 
 export const SLOT_MINUTES = 15;
 export const DAY_MINUTES = 24 * 60;
+export const MAX_DAYS_AHEAD = 365;
 
 export function isValidRange(day, start, end) {
   return isValidDay(day)
@@ -13,8 +14,14 @@ export function isValidRange(day, start, end) {
     && start % SLOT_MINUTES === 0 && end % SLOT_MINUTES === 0;
 }
 
-/** Same-day bookings are not allowed. */
-export const isBookableDay = (day, now) => day > now.day;
+/** Why the room cannot be booked on this day, or null when it can. */
+export function bookableDayError(day, now) {
+  if (day <= now.day) return 'Book at least one calendar day before the interview.';
+  if (day > shiftDay(now.day, MAX_DAYS_AHEAD)) return 'Bookings open one year ahead. Choose an earlier date.';
+  return null;
+}
+
+export const isBookableDay = (day, now) => bookableDayError(day, now) === null;
 
 export const hasStarted = (reservation, now) =>
   reservation.day < now.day || (reservation.day === now.day && reservation.start <= now.minute);

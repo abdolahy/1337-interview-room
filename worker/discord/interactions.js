@@ -5,8 +5,9 @@ import { hasStarted, isCancellable } from '../../shared/rules.js';
 import { campusNow } from '../../shared/time.js';
 import { cancelBooking, queries } from '../bookings.js';
 import { fromHex } from '../bytes.js';
-import { fail, json } from '../http.js';
-import { areRemindersEnabled, isAllowedPlace, isDiscordId, isEndpointEnabled } from './config.js';
+import { fail, json, readText } from '../http.js';
+import { isRateLimited } from '../rate-limit.js';
+import { areRemindersEnabled, isAllowedPlace, isDiscordId, isEndpointEnabled, MAX_PER_MINUTE } from './config.js';
 import { encryptRecipient, ownerUid } from './privacy.js';
 import { REQUEST_EXAMPLE } from './request-parser.js';
 import { reserveFromText } from './reserve.js';
@@ -25,7 +26,7 @@ const EPHEMERAL = 64;
 
 const FORM_ID = 'room-reservation-v1';
 const MAX_REQUEST_LENGTH = 300;
-const MAX_BODY_LENGTH = 32000;
+const MAX_BODY_BYTES = 32000;
 const MAX_SIGNATURE_AGE_SECONDS = 300;
 
 /** A reply only the person who used the command can see. */
@@ -44,8 +45,8 @@ export async function handleInteraction(req, env) {
     && Math.abs(Date.now() / 1000 - Number(sentAt)) <= MAX_SIGNATURE_AGE_SECONDS;
   if (signature?.length !== 64 || !isRecent) return fail('Invalid signature', 401);
 
-  const raw = await req.text();
-  if (raw.length > MAX_BODY_LENGTH) return fail('Request too large', 413);
+  const raw = await readText(req, MAX_BODY_BYTES);
+  if (raw === null) return fail('Request too large', 413);
   if (!await isSignedByDiscord(env, signature, sentAt + raw)) return fail('Invalid signature', 401);
 
   try {
@@ -84,6 +85,8 @@ async function route(env, interaction) {
   })) {
     return reply('Use the designated reservation channel with the approved student role.');
   }
+
+  if (isRateLimited(`discord:${discordId}`, MAX_PER_MINUTE)) return reply('Too many requests. Wait a minute and try again.');
 
   const name = interaction.data?.name;
   if (interaction.type === COMMAND && name === 'reserve') return showForm();

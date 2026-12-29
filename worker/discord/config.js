@@ -1,5 +1,8 @@
 import { fromHex } from '../bytes.js';
 
+/** Requests that one Discord account may send. */
+export const MAX_PER_MINUTE = 10;
+
 /** Needed to store who owns a Discord booking without storing their ID. */
 export const hasDataKey = env => fromHex(env.DISCORD_DATA_KEY)?.length === 32;
 

@@ -1,3 +1,4 @@
+import { campusNow } from '../shared/time.js';
 import { isDemo } from './config.js';
 
 /**
@@ -16,23 +17,39 @@ export function queries(env) {
   };
 }
 
+// Generous limits that only stop someone from filling the calendar or the database.
+const MAX_UPCOMING = 20;
+const MAX_PER_HOUR = 30; // also counts cancelled bookings
+const HOUR_MS = 60 * 60 * 1000;
+
+export const LIMIT_MESSAGE =
+  'You have reached the booking limit. Cancel a booking you do not need, or try again later.';
+
 /**
- * Creates a booking unless it overlaps an active one. The check and the insert
- * are a single statement, so simultaneous website and Discord requests cannot
- * both take the room. Returns whether the booking was created.
+ * Creates a booking unless it overlaps an active one or its owner has reached a
+ * limit. The checks and the insert are a single statement, so simultaneous website
+ * and Discord requests cannot both take the room. Returns null when the booking was
+ * created, otherwise 'overlap' or 'limit'.
  */
-export async function insertBooking(run, { id, uid, day, start, end, createdAt }) {
+export async function insertBooking({ first, run }, { id, uid, day, start, end, createdAt }) {
+  const created = new Date(createdAt);
+  const today = campusNow(created).day;
+  const hourAgo = new Date(created - HOUR_MS).toISOString();
+  const overlap = `SELECT 1 FROM reservations
+    WHERE day = ? AND cancelled_at IS NULL AND start < ? AND end > ?`;
   const result = await run(
-    `INSERT INTO reservations(id, uid, day, start, end, created_at, notified_at)
-     SELECT ?, ?, ?, ?, ?, ?, ?
-     WHERE NOT EXISTS (
-       SELECT 1 FROM reservations
-       WHERE day = ? AND cancelled_at IS NULL AND start < ? AND end > ?
-     )`,
-    id, uid, day, start, end, createdAt, createdAt,
-    day, end, start
+    `INSERT INTO reservations(id, uid, day, start, end, created_at)
+     SELECT ?, ?, ?, ?, ?, ?
+     WHERE NOT EXISTS (${overlap})
+       AND (SELECT COUNT(*) FROM reservations WHERE uid = ? AND cancelled_at IS NULL AND day >= ?) < ${MAX_UPCOMING}
+       AND (SELECT COUNT(*) FROM reservations WHERE uid = ? AND created_at > ?) < ${MAX_PER_HOUR}`,
+    id, uid, day, start, end, createdAt,
+    day, end, start,
+    uid, today,
+    uid, hourAgo
   );
-  return Boolean(result.meta.changes);
+  if (result.meta.changes) return null;
+  return await first(overlap, day, end, start) ? 'overlap' : 'limit';
 }
 
 /** Returns false when the booking was cancelled meanwhile. */

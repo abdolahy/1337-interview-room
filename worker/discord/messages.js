@@ -1,4 +1,5 @@
-import { hasDataKey, isAllowedPlace, isDiscordId } from './config.js';
+import { isRateLimited } from '../rate-limit.js';
+import { hasDataKey, isAllowedPlace, isDiscordId, MAX_PER_MINUTE } from './config.js';
 import { reserveFromText } from './reserve.js';
 
 const MAX_MESSAGE_LENGTH = 300;
@@ -13,6 +14,8 @@ export async function answerMessage(env, message, botId) {
   if (!hasDataKey(env) || !author || author.bot || !isDiscordId(author.id)) return null;
   const isForBot = !guildId || message.mentions?.some(user => user.id === botId);
   if (!isForBot || !content?.trim()) return null;
+  // No answer, so that a flood of messages does not cause a flood of replies.
+  if (isRateLimited(`discord:${author.id}`, MAX_PER_MINUTE)) return null;
 
   if (!isAllowedPlace(env, { guildId, channelId, roles: member?.roles })) {
     return 'Use the designated reservation channel with the approved student role.';

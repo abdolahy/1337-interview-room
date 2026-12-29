@@ -42,17 +42,19 @@ test('deleting a database removes its files and reports whether there was one', 
 
 test('a failing batch saves nothing', async t => {
   const site = createSite(t);
-  const insert = site.env.DB.prepare('INSERT INTO staff_invites(email, created_at) VALUES (?, ?)');
+  const insert = site.env.DB.prepare(
+    "INSERT INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, '', 0)");
   await assert.rejects(site.env.DB.batch([insert.bind('a', ''), insert.bind('a', '')]), /UNIQUE/);
-  assert.equal(countRows(site, 'staff_invites'), 0);
+  assert.equal(countRows(site, 'discord_reminders'), 0);
 });
 
 test('concurrent batches do not interfere with each other', async t => {
   const site = createSite(t);
-  const insert = site.env.DB.prepare('INSERT INTO staff_invites(email, created_at) VALUES (?, ?)');
-  await Promise.all(['a', 'b', 'c'].map(email =>
-    site.env.DB.batch([insert.bind(email, ''), insert.bind(`${email}2`, '')])));
-  assert.equal(countRows(site, 'staff_invites'), 6);
+  const insert = site.env.DB.prepare(
+    "INSERT INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, '', 0)");
+  await Promise.all(['a', 'b', 'c'].map(id =>
+    site.env.DB.batch([insert.bind(id, ''), insert.bind(`${id}2`, '')])));
+  assert.equal(countRows(site, 'discord_reminders'), 6);
 });
 
 const findBookings = site => site.sqlite.prepare('SELECT * FROM demo_reservations ORDER BY day, start').all();
@@ -71,8 +73,7 @@ test('sample data is fictional and stays out of the real tables', async t => {
   const site = createSite(t, DEMO_ENV);
   await seedDemoData(site.env);
   assert.equal(countRows(site, 'reservations'), 0);
-  for (const { email, uid } of site.sqlite.prepare('SELECT email, uid FROM profiles').all()) {
-    assert.equal(email, '');
+  for (const { uid } of site.sqlite.prepare('SELECT uid FROM profiles').all()) {
     assert.match(uid, /^demo:/);
   }
 });

@@ -46,12 +46,12 @@ test('commands need the approved role, server and channel', async t => {
   assert.equal(countRows(site, 'demo_reservations'), 0);
 });
 
-test('a reservation gets a private confirmation and is stored with the Bocal notice', async t => {
+test('a reservation gets a private confirmation and is stored', async t => {
   const site = createDiscordSite(t);
   const reply = await site.reserve(request(TOMORROW));
   assert.equal(reply.flags, 64);
   assert.match(reply.content, /^Reserved: 2026-06-16 16:00–17:00/);
-  assert.ok(findBooking(site).notified_at);
+  assert.equal(countRows(site, 'demo_reservations'), 1);
   assert.equal(countRows(site, 'reservations'), 0);
 });
 

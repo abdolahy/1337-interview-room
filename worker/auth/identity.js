@@ -1,15 +1,20 @@
 import { isDemo, isIntraConfigured } from '../config.js';
 import { findSessionProfile } from './session.js';
 
-/** Identity set by the hosting platform's own sign-in gate, never by the browser. */
-const platformUser = req => ({
-  id: req.headers.get('oai-authenticated-user-id'),
-  email: (req.headers.get('oai-authenticated-user-email') || '').toLowerCase()
-});
+/**
+ * Identity set by the hosting platform's own sign-in gate, or null. A browser could
+ * send these headers too, so they count only where the host is known to replace them.
+ */
+function platformUser(req, env) {
+  const id = req.headers.get('oai-authenticated-user-id');
+  // Other sign-in methods own the IDs with a prefix, such as 'intra42:'.
+  if (env.TRUST_PLATFORM_SIGN_IN !== '1' || !id || id.includes(':')) return null;
+  return { id, email: (req.headers.get('oai-authenticated-user-email') || '').toLowerCase() };
+}
 
 export function isSiteOwner(req, env) {
-  const { id, email } = platformUser(req);
-  return Boolean(id && env.INITIAL_STAFF_EMAIL) && email === env.INITIAL_STAFF_EMAIL.toLowerCase();
+  const owner = env.INITIAL_STAFF_EMAIL?.toLowerCase();
+  return Boolean(owner) && platformUser(req, env)?.email === owner;
 }
 
 /**
@@ -36,6 +41,6 @@ export async function identify(req, env) {
     if (role !== 'staff') return null;
   }
 
-  const { id } = platformUser(req);
-  return id ? { uid: id, provider: 'platform' } : null;
+  const visitor = platformUser(req, env);
+  return visitor && { uid: visitor.id, provider: 'platform' };
 }
