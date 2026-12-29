@@ -1,6 +1,35 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>1337 Interview Rooms</title><!-- APP_STYLES --></head><body class="signed-out">
-<header><a class="brand" href="/"><div class="logo">1337</div></a><div class="head-right"><button id="theme-toggle" class="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Switch color theme" title="Switch color theme">☾</button><button class="rules-trigger" type="button" aria-label="Room rules" title="Room rules" onclick="showRules()">!</button><div class="profile" id="profile"></div></div></header>
-<div class="layout"><aside><div><nav class="nav" id="nav"></nav></div><div class="side-foot">Working Space · Opposite C4</div></aside><main class="main" id="main"><div class="loader">Loading room calendar…</div></main></div>
-<dialog id="modal"><div class="dialog-body" id="modalbody"></div></dialog><div id="toast" class="toast hidden" role="status"></div>
-<!-- APP_SCRIPT --></body></html>
+<html lang="en" data-demo="__DEMO_MODE__">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>1337 Interview Rooms</title>
+  <meta name="theme-color" content="#23272f">
+  <meta name="apple-mobile-web-app-title" content="1337 Rooms">
+  <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+  <link rel="icon" href="/assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <script src="/assets/theme-init.js"></script>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body class="signed-out">
+  <header>
+    <a class="brand" href="/"><div class="logo">1337</div></a>
+    <div class="head-right">
+      <button type="button" class="theme-toggle" data-action="toggle-theme" aria-label="Switch color theme" title="Switch color theme">☾</button>
+      <button type="button" class="rules-trigger" data-action="show-rules" aria-label="Room rules" title="Room rules">!</button>
+      <div class="profile" id="profile"></div>
+    </div>
+  </header>
+  <div class="layout">
+    <aside>
+      <div><nav class="nav" id="nav"></nav></div>
+      <div class="side-foot">Working Space · Opposite C4</div>
+    </aside>
+    <main class="main" id="main"><div class="loader">Loading room calendar…</div></main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-heading"><div class="dialog-body" id="dialog-body"></div></dialog>
+  <div id="toast" class="toast hidden" role="status"></div>
+</body>
+</html>

@@ -4,15 +4,30 @@
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
-const read = path => readFile(new URL(path, root), 'utf8');
-const TYPES = { js: 'text/javascript', css: 'text/css' };
+const read = (path, encoding = 'utf8') => readFile(new URL(path, root), encoding);
+
+const TEXT_TYPES = { js: 'text/javascript', css: 'text/css', webmanifest: 'application/manifest+json' };
+const FOLDERS = [
+  // Served as /assets/* and /shared/*, so that '../shared/x.js' resolves in both places.
+  ['web', '/assets/'],
+  ['web/icons', '/assets/icons/'],
+  ['shared', '/shared/']
+];
+// A service worker only controls pages below its own address.
+const ROOT_FILES = ['manifest.webmanifest', 'service-worker.js'];
+
+async function readAsset(path) {
+  const extension = path.split('.').pop();
+  if (extension === 'png') return { type: 'image/png', base64: await read(path, 'base64') };
+  const type = TEXT_TYPES[extension];
+  return type && { type: `${type}; charset=utf-8`, body: await read(path) };
+}
 
 const assets = {};
-// Served as /assets/* and /shared/*, so that '../shared/x.js' resolves in both places.
-for (const [folder, urlPath] of [['web', '/assets/'], ['shared', '/shared/']]) {
+for (const [folder, urlPath] of FOLDERS) {
   for (const name of (await readdir(new URL(`${folder}/`, root))).sort()) {
-    const type = TYPES[name.split('.').pop()];
-    if (type) assets[urlPath + name] = { type, body: await read(`${folder}/${name}`) };
+    const asset = await readAsset(`${folder}/${name}`);
+    if (asset) assets[ROOT_FILES.includes(name) ? `/${name}` : urlPath + name] = asset;
   }
 }
 
