@@ -162,7 +162,7 @@ test('SQL, scripts and formulas in a Discord login are refused', async t => {
   const site = createDiscordSite(t);
   for (const login of [...SQL, '<script>alert(1)</script>', '<img src=x onerror=alert(1)>', '=SUM(1)', '@everyone']) {
     const { content } = await site.reserve([login, '4pm -> 5pm', '1hr', TOMORROW]);
-    assert.match(content, /valid Intra login/, login);
+    assert.match(content, /like an Intra login/, login);
   }
   assert.equal(countRows(site, 'profiles'), 0);
 });

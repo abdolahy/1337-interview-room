@@ -3,16 +3,15 @@
 import { isCancellable } from '../shared/rules.js';
 import { IS_DEMO, ROOM_LOCATION } from './config.js';
 import { html } from './html.js';
-import { icon } from './icons.js';
 
 export const pageIntro = title => html`
   <div class="page-intro">
     <h1>${title}</h1>
-    <span class="pill">${IS_DEMO ? 'Test mode · No real reservations' : ROOM_LOCATION}</span>
+    <p>${IS_DEMO ? 'Test version, bookings here are not real.' : ROOM_LOCATION}</p>
   </div>`;
 
 export const emptyState = (title, hint) => html`
-  <div class="empty">${icon('calendar')}<strong>${title}</strong>${hint}</div>`;
+  <div class="empty"><strong>${title}</strong>${hint}</div>`;
 
 export const statusBadge = (label, tone) => html`<span class="status ${tone}">${label}</span>`;
 

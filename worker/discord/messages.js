@@ -18,12 +18,12 @@ export async function answerMessage(env, message, botId) {
   if (isRateLimited(`discord:${author.id}`, MAX_PER_MINUTE)) return null;
 
   if (!isAllowedPlace(env, { guildId, channelId, roles: member?.roles })) {
-    return 'Use the designated reservation channel with the approved student role.';
+    return 'You can only book from the booking channel, with the student role.';
   }
-  if (content.length > MAX_MESSAGE_LENGTH) return 'That message is too long for a reservation request.';
+  if (content.length > MAX_MESSAGE_LENGTH) return 'That message is too long.';
   try {
     return await reserveFromText(env, { discordId: author.id, requestId: message.id, text: content, isDirectMessage: !guildId });
   } catch {
-    return 'The reservation service could not complete your request. Please try again or contact Bocal.';
+    return 'That did not work. Try again, or ask Bocal.';
   }
 }

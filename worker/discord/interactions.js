@@ -60,7 +60,7 @@ export async function answerInteraction(env, interaction) {
   try {
     return await route(env, interaction);
   } catch {
-    return reply('The reservation service could not complete your request. Please try again or contact Bocal.');
+    return reply('That did not work. Try again, or ask Bocal.');
   }
 }
 
@@ -82,10 +82,10 @@ async function route(env, interaction) {
     channelId: interaction.channel_id,
     roles: interaction.member?.roles
   })) {
-    return reply('Use the designated reservation channel with the approved student role.');
+    return reply('You can only book from the booking channel, with the student role.');
   }
 
-  if (isRateLimited(`discord:${discordId}`, MAX_PER_MINUTE)) return reply('Too many requests. Wait a minute and try again.');
+  if (isRateLimited(`discord:${discordId}`, MAX_PER_MINUTE)) return reply('That was too many tries. Wait a minute and try again.');
 
   const name = interaction.data?.name;
   if (interaction.type === COMMAND && name === 'reserve') return showForm();
@@ -99,7 +99,7 @@ async function route(env, interaction) {
   };
   if (interaction.type === MODAL_SUBMIT && interaction.data?.custom_id === FORM_ID) return reserve(context);
   if (interaction.type === COMMAND && name === 'room-cancel') return cancelLast(context);
-  return reply('Unknown reservation command.');
+  return reply('I do not know that command.');
 }
 
 function showForm() {
@@ -107,13 +107,13 @@ function showForm() {
     type: RESPOND_MODAL,
     data: {
       custom_id: FORM_ID,
-      title: 'Reserve the interview room',
+      title: 'Book the interview room',
       components: [{
         type: ACTION_ROW,
         components: [{
           type: TEXT_INPUT,
           custom_id: 'request',
-          label: 'Login / time range / duration / date',
+          label: 'Login, time, how long, date',
           style: PARAGRAPH_STYLE,
           required: true,
           max_length: MAX_REQUEST_LENGTH,
@@ -129,7 +129,7 @@ async function reserve({ env, interaction, discordId }) {
     ?.flatMap(row => row.components || [])
     .find(field => field.custom_id === 'request')?.value;
   if (typeof text !== 'string' || text.length > MAX_REQUEST_LENGTH) {
-    return reply('Please submit the required four-line reservation format.');
+    return reply('Write four lines: login, time, how long and date.');
   }
   return reply(await reserveFromText(env, { discordId, requestId: interaction.id, text }));
 }
@@ -142,9 +142,9 @@ async function cancelLast({ uid, first, run, now, timestamp }) {
      ORDER BY created_at DESC LIMIT 1`,
     uid, now.day, now.day, now.minute
   );
-  if (!last) return reply('You have no upcoming reservation from Discord.');
+  if (!last) return reply('You have no upcoming booking from Discord.');
   const cancelled = await cancelBooking(run, { id: last.id, cancelledBy: uid, cancelledAt: timestamp });
   return reply(cancelled
-    ? `Cancelled your reservation on ${last.day}, ${formatMinute(last.start)}–${formatMinute(last.end)}.`
-    : 'That reservation was already cancelled.');
+    ? `Cancelled your booking on ${last.day}, ${formatMinute(last.start)}–${formatMinute(last.end)}.`
+    : 'That booking was already cancelled.');
 }

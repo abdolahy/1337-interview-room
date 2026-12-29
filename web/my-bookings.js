@@ -1,7 +1,7 @@
 import { hasEnded } from '../shared/rules.js';
-import { cancelButton, emptyState, pageIntro, statusBadge } from './components.js';
+import { cancelButton, emptyState, pageIntro } from './components.js';
 import { setContent } from './dom.js';
-import { formatDay, formatRange, formatTimestamp, reservationStatus } from './format.js';
+import { formatDay, formatRange, formatTimestamp } from './format.js';
 import { html } from './html.js';
 
 const byTime = (a, b) => a.day.localeCompare(b.day) || a.start - b.start;
@@ -11,28 +11,21 @@ export function renderMyBookings(main, { mine, now }) {
   const upcoming = mine.filter(booking => !hasEnded(booking, now)).sort(byTime);
   setContent(main, html`
     ${pageIntro('My bookings')}
-    <section class="panel records-panel">
-      <h2>Upcoming bookings</h2>
+    <section class="records-panel">
       ${upcoming.length
         ? html`<div class="record-list">${upcoming.map(booking => bookingCard(booking, now))}</div>`
-        : emptyState('No upcoming bookings', 'Select available time on the calendar.')}
+        : emptyState('You have no bookings', 'Pick a free time on the calendar to make one.')}
     </section>`);
 }
 
-// An agenda row as on the Intra: a solid date block, then the details.
 function bookingCard(booking, now) {
-  const { label, tone } = reservationStatus(booking, now);
   return html`
-    <div class="agenda-row ${tone}">
-      <div class="agenda-date">
-        <b>${formatDay(booking.day, { day: 'numeric' })}</b>
-        ${formatDay(booking.day, { month: 'long' })}
-      </div>
+    <div class="agenda-row">
       <div class="agenda-details">
-        <strong>${formatRange(booking)}</strong>
-        <small>${formatDay(booking.day, { weekday: 'long' })} · ${booking.end - booking.start} min</small>
-        <small>Booked ${formatTimestamp(booking.created_at)}</small>
+        <strong>${formatDay(booking.day, { weekday: 'long', day: 'numeric', month: 'long' })}</strong>
+        <div>${formatRange(booking)}</div>
+        <small>Booked on ${formatTimestamp(booking.created_at)}</small>
       </div>
-      <div class="action-row">${statusBadge(label, tone)}${cancelButton(booking, now)}</div>
+      ${cancelButton(booking, now)}
     </div>`;
 }

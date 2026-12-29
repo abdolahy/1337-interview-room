@@ -46,7 +46,7 @@ function readReminded() {
 
 async function notify(booking) {
   const title = `Interview room: ${formatRange(booking)}`;
-  const body = 'You can collect the key at Bocal now.';
+  const body = 'You can get the key from Bocal now.';
   showToast(`${title}. ${body}`);
   if (globalThis.Notification?.permission !== 'granted') return;
   // Phones only allow notifications from the service worker.

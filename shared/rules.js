@@ -16,8 +16,8 @@ export function isValidRange(day, start, end) {
 
 /** Why the room cannot be booked on this day, or null when it can. */
 export function bookableDayError(day, now) {
-  if (day <= now.day) return 'Book at least one calendar day before the interview.';
-  if (day > shiftDay(now.day, MAX_DAYS_AHEAD)) return 'Bookings open one year ahead. Choose an earlier date.';
+  if (day <= now.day) return 'You have to book at least a day before.';
+  if (day > shiftDay(now.day, MAX_DAYS_AHEAD)) return 'You can only book up to a year ahead.';
   return null;
 }
 

@@ -33,7 +33,7 @@ const request = (day, range = '4:00pm -> 5:00pm', duration = '1hr') =>
 
 test('a direct message in the agreed format books the room', async t => {
   const bot = createBot(t);
-  assert.match(await bot.say(request(TOMORROW)), /^Reserved: 2026-06-16 16:00–17:00/);
+  assert.match(await bot.say(request(TOMORROW)), /^Booked: 2026-06-16 16:00–17:00/);
   assert.equal(bot.bookings().length, 1);
   assert.match(bot.sent[0].url, /\/channels\/5\/messages$/);
 });
@@ -46,23 +46,23 @@ test('a date without a year means its next occurrence', async t => {
 
 test('each broken rule gets its own message and books nothing', async t => {
   const bot = createBot(t);
-  assert.match(await bot.say(request(TODAY)), /at least one calendar day/);
-  assert.match(await bot.say(request(TOMORROW, '4:00pm -> 5:00pm', '30 min')), /duration must match/);
-  assert.match(await bot.say(request(TOMORROW, '4:10pm -> 5:10pm')), /15-minute/);
-  assert.match(await bot.say(['hello']), /Use four lines/);
+  assert.match(await bot.say(request(TODAY)), /at least a day/);
+  assert.match(await bot.say(request(TOMORROW, '4:00pm -> 5:00pm', '30 min')), /duration does not match/);
+  assert.match(await bot.say(request(TOMORROW, '4:10pm -> 5:10pm')), /steps of 15 minutes/);
+  assert.match(await bot.say(['hello']), /Write four lines/);
   assert.equal(bot.bookings().length, 0);
 });
 
 test('a taken time is refused', async t => {
   const bot = createBot(t);
   await bot.say(request(TOMORROW));
-  assert.match(await bot.say(request(TOMORROW)), /already reserved/);
+  assert.match(await bot.say(request(TOMORROW)), /already booked/);
 });
 
 test('in a server the bot answers only when it is mentioned', async t => {
   const bot = createBot(t);
   assert.equal(await bot.say(request(TOMORROW), { guild_id: '7' }), undefined);
-  assert.match(await bot.say(request(TOMORROW), { guild_id: '7', mentions: [{ id: BOT }] }), /^Reserved/);
+  assert.match(await bot.say(request(TOMORROW), { guild_id: '7', mentions: [{ id: BOT }] }), /^Booked/);
 });
 
 test('the bot ignores other bots', async t => {
@@ -72,7 +72,7 @@ test('the bot ignores other bots', async t => {
 
 test('booking can be limited to one server', async t => {
   const bot = createBot(t, { DISCORD_GUILD_ID: '7' });
-  assert.match(await bot.say(request(TOMORROW)), /designated reservation channel/);
+  assert.match(await bot.say(request(TOMORROW)), /booking channel/);
   assert.equal(bot.bookings().length, 0);
 });
 

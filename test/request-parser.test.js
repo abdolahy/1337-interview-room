@@ -23,7 +23,7 @@ test('a greeting line, blank lines and Windows line endings are ignored', () => 
 
 test('a request must have exactly four lines', () => {
   for (const text of ['', 'studentlogin', `${REQUEST_EXAMPLE}\nextra`]) {
-    assert.match(parseRequest(text, NOW).error, /Use four lines/);
+    assert.match(parseRequest(text, NOW).error, /Write four lines/);
   }
 });
 
@@ -44,7 +44,7 @@ test('times can be written on a 12-hour or 24-hour clock', () => {
 
 test('impossible, reversed or uneven times are rejected', () => {
   for (const range of ['25:00 -> 26:00', '13pm -> 2pm', '24:15 -> 24:30', '5pm -> 4pm', '4:05pm -> 5:05pm', '4pm']) {
-    assert.match(parse({ range }).error, /valid range/, range);
+    assert.match(parse({ range }).error, /steps of 15 minutes/, range);
   }
 });
 
@@ -60,13 +60,13 @@ test('a date without a year means its next occurrence', () => {
 
 test('dates that do not exist are rejected', () => {
   for (const date of ['31 jun 2026', '2026-02-30', '1 foo 2026', 'tomorrow']) {
-    assert.match(parse({ date }).error, /valid date/, date);
+    assert.match(parse({ date }).error, /could not read the date/, date);
   }
 });
 
 test('today and past days cannot be requested', () => {
   for (const date of ['15 jun 2026', '14 jun 2026']) {
-    assert.match(parse({ date }).error, /at least one calendar day/, date);
+    assert.match(parse({ date }).error, /at least a day/, date);
   }
 });
 
@@ -85,6 +85,6 @@ test('a duration that differs from the range is rejected', () => {
 
 test('the login must look like an Intra login', () => {
   for (const login of ['Student', 'x', '1337', 'two words', '<@123>']) {
-    assert.match(parse({ login }).error, /Intra login/, login);
+    assert.match(parse({ login }).error, /login/, login);
   }
 });

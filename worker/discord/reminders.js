@@ -68,7 +68,7 @@ async function sendReminder(env, { booking_id: id, recipient, day, start, end })
     return false; // DISCORD_DATA_KEY has changed since the booking
   }
   return sendDirectMessage(env, discordId,
-    `Reminder: your interview room is reserved on ${day}, ${formatMinute(start)}–${formatMinute(end)}. `
-    + 'You can collect the key at Bocal now. Return it as soon as you finish.',
+    `Your interview room booking is on ${day}, ${formatMinute(start)}–${formatMinute(end)}. `
+    + 'You can get the key from Bocal now. Bring it back as soon as you finish.',
     `r${id.slice(-24)}`);
 }

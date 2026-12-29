@@ -14,7 +14,7 @@ const OFFLINE_PAGE = `<!doctype html>
 </head>
 <body>
   <h1>You are offline</h1>
-  <p>Reservations need a connection.</p>
+  <p>You need internet to see or book the room.</p>
   <p><a href="">Try again</a></p>
 </body>
 </html>`;
