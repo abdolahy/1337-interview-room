@@ -67,6 +67,7 @@ To start again with fresh sample data, stop the server and run `npm run reset`.
 - Bookings are made at least one calendar day ahead, in 15-minute steps, at any time of day.
 - Two bookings can never overlap. The first one confirmed gets the room.
 - Students see that a time is taken, but not by whom. Only staff see names.
+- The student calendar leaves out reservations that have ended. Staff still see them, and students find their own in **My bookings**.
 - The app never asks for an email or other personal details. It stores the Intra login and the booking.
 - Each booking appears on the staff page straight away, so Bocal needs no separate message.
 - Bookings open one year ahead. A student can hold 20 upcoming bookings, and make 30 in an hour, which only stops abuse.
