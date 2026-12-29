@@ -1,0 +1,352 @@
+const zone='Africa/Casablanca';
+const now=()=>new Date().toISOString();
+const local=()=>{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return {day:p.year+'-'+p.month+'-'+p.day,minute:Number(p.hour)*60+Number(p.minute)}};
+function shift(day,n){const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10)}
+const validDay=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&!isNaN(Date.parse(d+'T12:00Z'))&&new Date(d+'T12:00Z').toISOString().slice(0,10)===d;
+const validRange=(d,s,e)=>validDay(d)&&Number.isInteger(s)&&Number.isInteger(e)&&s>=0&&e<=1440&&e>s&&s%15===0&&e%15===0;
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
+const fail=(message,status=400)=>json({error:message},status);
+const cols='id,uid,day,start,end,created_at,notified_at,collected_at,returned_at,cancelled_at,cancelled_by';
+const SESSION_COOKIE='__Host-reservation42', STATE_COOKIE='__Host-reservation-state';
+const cookie=(req,name)=>(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
+const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+const sha=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),x=>x.toString(16).padStart(2,'0')).join('');
+const setCookie=(name,value,age)=>name+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Lax';
+const demo=env=>env.DEMO_MODE==='1';
+const configured=env=>!demo(env)&&Boolean(env.INTRA42_CLIENT_ID&&env.INTRA42_CLIENT_SECRET&&env.INTRA42_REDIRECT_URI);
+function redirect(to,cookies=[]){const h=new Headers({Location:to,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h})}
+function authError(code){return redirect('/?auth_error='+encodeURIComponent(code),[setCookie(STATE_COOKIE,'',0)])}
+function eligible42(user){
+ if(!Number.isInteger(user.id)||!user.login||typeof user.login!=='string'||user['staff?']===true||user['active?']===false||user.kind&&user.kind!=='student')return false;
+ return Array.isArray(user.campus)&&user.campus.some(c=>typeof c.name==='string'&&(/1337|khouribga|benguerir|ben guerir|rabat|tetouan|tétouan/i.test(c.name))&&(c.country===undefined||c.country==='Morocco'||c.country==='Maroc'));
+}
+async function oauth(req,env,url){
+ if(url.pathname==='/auth/42/logout'){
+ if(req.method!=='POST'||req.headers.get('origin')!==url.origin)return fail('Invalid sign-out request',403);
+ const raw=cookie(req,SESSION_COOKIE);if(/^[a-f0-9]{64}$/.test(raw))await env.DB.prepare('DELETE FROM intra_sessions WHERE token_hash=?').bind(await sha(raw)).run();
+ return new Response(null,{status:204,headers:{'Set-Cookie':setCookie(SESSION_COOKIE,'',0),'Cache-Control':'no-store'}});
+ }
+ if(!configured(env))return authError('not_configured');
+ if(req.method!=='GET')return fail('Method not allowed',405);
+ if(url.pathname==='/auth/42/start'){
+ const state=token(), auth=new URL('https://api.intra.42.fr/oauth/authorize');
+ auth.search=new URLSearchParams({client_id:env.INTRA42_CLIENT_ID,redirect_uri:env.INTRA42_REDIRECT_URI,response_type:'code',scope:'public',state}).toString();
+ return redirect(auth.toString(),[setCookie(STATE_COOKIE,state,600)]);
+ }
+ if(url.pathname!=='/auth/42/callback')return fail('Not found',404);
+ const code=url.searchParams.get('code'), state=url.searchParams.get('state');
+ if(!code||!state||!(/^[a-f0-9]{64}$/.test(state))||state!==cookie(req,STATE_COOKIE))return authError('invalid_state');
+ try{
+ const response=await fetch('https://api.intra.42.fr/oauth/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded','accept':'application/json'},body:new URLSearchParams({grant_type:'authorization_code',client_id:env.INTRA42_CLIENT_ID,client_secret:env.INTRA42_CLIENT_SECRET,code,redirect_uri:env.INTRA42_REDIRECT_URI}),redirect:'error'});
+ if(!response.ok)return authError('token_failed');
+ const auth=await response.json();if(typeof auth.access_token!=='string')return authError('token_failed');
+ const identity=await fetch('https://api.intra.42.fr/v2/me',{headers:{authorization:'Bearer '+auth.access_token,accept:'application/json'},redirect:'error'});
+ if(!identity.ok)return authError('identity_failed');
+ const user=await identity.json();if(!eligible42(user))return authError('campus_required');
+ const id='intra42:'+user.id, login=String(user.login).toLowerCase(), email=typeof user.email==='string'?user.email.toLowerCase():'';
+ const raw=token(), hash=await sha(raw), expiry=Date.now()+12*60*60*1000;
+ await env.DB.batch([
+ env.DB.prepare("INSERT INTO profiles(uid,email,login,intra_login,role,approved,created_at) VALUES(?,?,?,?,'student',1,?) ON CONFLICT(uid) DO UPDATE SET email=excluded.email,intra_login=excluded.intra_login,approved=1 WHERE profiles.role='student'").bind(id,email,id,login,now()),
+ env.DB.prepare('DELETE FROM intra_sessions WHERE expires_at<=?').bind(Date.now()),
+ env.DB.prepare('INSERT INTO intra_sessions(token_hash,uid,expires_at) VALUES(?,?,?)').bind(hash,id,expiry)
+ ]);
+ return redirect('/',[setCookie(STATE_COOKIE,'',0),setCookie(SESSION_COOKIE,raw,12*60*60)]);
+ }catch(e){console.error('42 OAuth callback failed',e?.name||'unknown');return authError('login_failed')}
+}
+async function demoLogin(req,env,url){
+ if(!demo(env))return fail('Test accounts are disabled.',404);
+ if(req.method!=='POST'||req.headers.get('origin')!==url.origin)return fail('Invalid sign-in request.',403);
+ const owner=(req.headers.get('oai-authenticated-user-email')||'').toLowerCase();
+ if(!env.INITIAL_STAFF_EMAIL||owner!==env.INITIAL_STAFF_EMAIL.toLowerCase()||!req.headers.get('oai-authenticated-user-id'))return fail('Test accounts are available only to the site owner.',403);
+ const b=await req.json(),role=b.role;
+ if(role!=='staff'&&role!=='student')return fail('Invalid test account.');
+ const uid='demo:'+role, login=role==='staff'?'teststaff':'teststudent',raw=token(),hash=await sha(raw);
+ await env.DB.batch([
+ env.DB.prepare("INSERT OR IGNORE INTO profiles(uid,email,login,intra_login,role,approved,created_at) VALUES(?,?,?,?,?,1,?)").bind(uid,login+'@example.invalid',uid,login,role,now()),
+ env.DB.prepare('INSERT INTO intra_sessions(token_hash,uid,expires_at) VALUES(?,?,?)').bind(hash,uid,Date.now()+12*60*60*1000)
+ ]);
+ return new Response(JSON.stringify({ok:true}),{headers:{'content-type':'application/json','cache-control':'no-store','Set-Cookie':setCookie(SESSION_COOKIE,raw,12*60*60)}});
+}
+async function identity(req,env){
+ if(demo(env)){
+ const owner=(req.headers.get('oai-authenticated-user-email')||'').toLowerCase();
+ if(!env.INITIAL_STAFF_EMAIL||owner!==env.INITIAL_STAFF_EMAIL.toLowerCase()||!req.headers.get('oai-authenticated-user-id'))return null;
+ const raw=cookie(req,SESSION_COOKIE),role=req.headers.get('x-room-portal')==='staff'?'staff':'student';
+ if(!/^[a-f0-9]{64}$/.test(raw))return null;
+ const user=await env.DB.prepare("SELECT p.uid,p.email FROM intra_sessions s JOIN profiles p ON p.uid=s.uid WHERE s.token_hash=? AND s.expires_at>? AND p.uid=? AND p.role=?").bind(await sha(raw),Date.now(),'demo:'+role,role).first();
+ return user?{uid:user.uid,email:user.email,provider:'demo'}:null;
+ }
+ if(configured(env)&&req.headers.get('x-room-portal')!=='staff'){
+ const raw=cookie(req,SESSION_COOKIE);
+ if(!/^[a-f0-9]{64}$/.test(raw))return null;
+ const user=await env.DB.prepare('SELECT p.uid,p.email FROM intra_sessions s JOIN profiles p ON p.uid=s.uid WHERE s.token_hash=? AND s.expires_at>? AND p.role=\'student\' AND p.intra_login IS NOT NULL').bind(await sha(raw),Date.now()).first();
+ return user?{uid:user.uid,email:user.email,provider:'42'}:null;
+ }
+ const uid=req.headers.get('oai-authenticated-user-id'),email=(req.headers.get('oai-authenticated-user-email')||'').toLowerCase();
+ return uid?{uid,email,provider:'chatgpt'}:null;
+}
+
+export default {async fetch(req,env){
+ const url=new URL(req.url), path=url.pathname;
+ if(path==='/'||path==='/staff')return new Response(HTML.replace('__DEMO_MODE__',demo(env)?'true':'false'),{headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'same-origin','content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self' https://chatgpt.com"}});
+ if(path==='/api/demo-login')return demoLogin(req,env,url);
+ if(path==='/api/demo-logout'){if(!demo(env))return fail('Test accounts disabled',404);return oauth(req,env,new URL('/auth/42/logout',url));}
+ if(path.startsWith('/auth/42/'))return oauth(req,env,url);
+ if(!path.startsWith('/api/'))return new Response('Not found',{status:404});
+ try{
+ const identityUser=await identity(req,env);
+ if(!identityUser)return fail('Sign in to continue.',401);
+ const {uid,email,provider}=identityUser;
+ const db=env.DB, q=(s,...a)=>db.prepare(demo(env)?s.replace(/\bavailability\b/g,'demo_availability').replace(/\breservations\b/g,'demo_reservations'):s).bind(...a), first=async(s,...a)=>q(s,...a).first(), all=async(s,...a)=>(await q(s,...a).all()).results, run=async(s,...a)=>q(s,...a).run();
+ let me=await first('SELECT *,COALESCE(intra_login,login) AS display_login FROM profiles WHERE uid=?',uid);
+ if(me)me.login=me.display_login;
+ const staff=me?.role==='staff'&&me.approved===1;
+ if(req.method==='GET'){
+ if(path==='/api/session'){const count=await first("SELECT COUNT(*) AS n FROM profiles WHERE role='staff' AND uid NOT LIKE 'demo:%'");return json({me,email,provider,bootstrap:count.n===0&&(!env.INITIAL_STAFF_EMAIL||email===env.INITIAL_STAFF_EMAIL.toLowerCase()),today:local().day,minute:local().minute});}
+ if(configured(env)&&provider==='chatgpt'&&!staff)return fail('Staff access required.',403);
+ if(path==='/api/calendar'){
+ const from=url.searchParams.get('from');if(!validDay(from))return fail('Invalid week');
+ const until=shift(from,6);
+ const slots=await all('SELECT day,minute FROM availability WHERE day BETWEEN ? AND ? ORDER BY day,minute',from,until);
+ // Only return public times; other students never receive identity, booking IDs, or key records.
+ const rows=await all('SELECT day,start,end,CASE WHEN uid=? THEN id ELSE NULL END AS own_id FROM reservations WHERE day BETWEEN ? AND ? AND cancelled_at IS NULL ORDER BY day,start',uid,from,until);
+ return json({slots,rows});
+ }
+ if(path==='/api/mine'){return json({rows:await all('SELECT '+cols+' FROM reservations WHERE uid=? ORDER BY day DESC,start DESC',uid)});}
+ if(path==='/api/staff'){if(!staff)return fail('Staff access required.',403);
+ return json({rows:await all('SELECT r.*,COALESCE(p.intra_login,p.login) AS login,p.email FROM reservations r JOIN profiles p ON p.uid=r.uid ORDER BY day DESC,start DESC'),students:await all('SELECT uid,COALESCE(intra_login,login) AS login,email,role,approved FROM profiles WHERE uid '+(demo(env)?"LIKE 'demo:%'":"NOT LIKE 'demo:%'")+' ORDER BY approved,login'),invites:demo(env)?[]:await all('SELECT email FROM staff_invites ORDER BY email')});
+ }
+ return fail('Not found',404);
+ }
+ if(req.method!=='POST')return fail('Method not allowed',405);
+ if(req.headers.get('origin')!==url.origin)return fail('Invalid request origin.',403);
+ if(!req.headers.get('content-type')?.includes('application/json'))return fail('JSON required.');
+ const b=await req.json(), t=local(), ts=now();
+ if(path==='/api/register'){
+ if(demo(env))return fail('Use the dedicated test account sign-in.',403);
+ if(me)return fail('You already have a profile.');
+ if(configured(env)&&(provider!=='chatgpt'||b.staff!==true))return fail('Students must sign in through 42 Intra.',403);
+ const login=String(b.login||'').trim().toLowerCase();if(!/^[a-z][a-z0-9_-]{1,19}$/.test(login))return fail('Enter a valid Intra login.');
+ if(!email)return fail('Your account must have an email address.');
+ const invited=await first('SELECT email FROM staff_invites WHERE email=?',email);
+ try{
+ if(b.staff===true){
+ if(invited){await run("INSERT INTO profiles(uid,email,login,role,approved,created_at) VALUES(?,?,?,'staff',1,?)",uid,email,login,ts);}
+ else {
+ if(env.INITIAL_STAFF_EMAIL&&email!==env.INITIAL_STAFF_EMAIL.toLowerCase())return fail('Your email is not authorized as staff.',403);
+ // First staff registration is enabled only in owner-private setup, and claimed atomically.
+ const result=await run("INSERT INTO profiles(uid,email,login,role,approved,created_at) SELECT ?,?,?, 'staff',1,? WHERE NOT EXISTS(SELECT 1 FROM profiles WHERE role='staff')",uid,email,login,ts);
+ if(!result.meta.changes)return fail('Your email is not invited as staff.',403);
+ }
+ }else{await run("INSERT INTO profiles(uid,email,login,role,approved,created_at) VALUES(?,?,?,'student',0,?)",uid,email,login,ts);}
+ }catch(e){if(String(e).includes('UNIQUE'))return fail('That Intra login already exists.',409);throw e;}
+ return json({ok:true});
+ }
+ if(!me?.approved)return fail('Staff must approve your account first.',403);
+ if(configured(env)&&provider==='chatgpt'&&!staff)return fail('Students must sign in through 42 Intra.',403);
+ if(path==='/api/book'){
+ if(demo(env)&&(!me||me.role!=='student'))return fail('Use the test student account to book.',403);
+ if(configured(env)&&provider!=='42')return fail('Sign in with 42 Intra to reserve the room.',403);
+ const {day,start,end}=b;if(!validRange(day,start,end))return fail('Choose a valid 15-minute time range.');
+ if(day<shift(t.day,1))return fail('Book at least one calendar day before the interview.');
+ if(b.agree!==true)return fail('Accept the room rules before booking.');
+ const id=crypto.randomUUID();
+ const result=await run(`INSERT INTO reservations(id,uid,day,start,end,created_at) SELECT ?,?,?,?,?,?
+ WHERE (SELECT COUNT(*) FROM availability WHERE day=? AND minute>=? AND minute<?)=?
+ AND NOT EXISTS(SELECT 1 FROM reservations WHERE day=? AND cancelled_at IS NULL AND start<? AND end>?)`,id,uid,day,start,end,ts,day,start,end,(end-start)/15,day,end,start);
+ if(!result.meta.changes)return fail('This range is no longer available. Please select another time.',409);
+ return json({ok:true,id});
+ }
+ if(path==='/api/notify'||path==='/api/cancel'){
+ const r=await first('SELECT * FROM reservations WHERE id=?',String(b.id||''));
+ if(!r||(!(r.uid===uid)&&!staff))return fail('Reservation not found.',404);
+ if(r.cancelled_at)return fail('Reservation is cancelled.');
+ if(path==='/api/notify'){
+ if(r.uid!==uid)return fail('Only the booking owner can notify Bocal.',403);
+ if(t.day!==shift(r.day,-1))return fail('Notify Bocal on the calendar day before the interview.');
+ if(r.notified_at)return json({ok:true});
+ await run('UPDATE reservations SET notified_at=? WHERE id=? AND cancelled_at IS NULL',ts,r.id);return json({ok:true});
+ }
+ if(r.collected_at||r.day<t.day||(r.day===t.day&&r.start<=t.minute))return fail('Only unstarted reservations without a collected key may be cancelled.');
+ await run('UPDATE reservations SET cancelled_at=?,cancelled_by=? WHERE id=? AND collected_at IS NULL AND cancelled_at IS NULL',ts,uid,r.id);return json({ok:true});
+ }
+ if(!staff)return fail('Staff access required.',403);
+ if(path==='/api/open'||path==='/api/close'){
+ const {day,start,end}=b;if(!validRange(day,start,end)||day<t.day)return fail('Choose a valid future date and time.');
+ if(day===t.day&&start<t.minute)return fail('Cannot change time in the past.');
+ if(path==='/api/open'){
+ await run('WITH RECURSIVE times(m) AS (SELECT ? UNION ALL SELECT m+15 FROM times WHERE m+15<?) INSERT OR IGNORE INTO availability(day,minute) SELECT ?,m FROM times',start,end,day);
+ }else{
+ const result=await run('DELETE FROM availability WHERE day=? AND minute>=? AND minute<? AND NOT EXISTS(SELECT 1 FROM reservations WHERE day=? AND cancelled_at IS NULL AND start<? AND end>?)',day,start,end,day,end,start);
+ if(!result.meta.changes)return fail('No availability removed. Reserved time must be cancelled first.',409);
+ }
+ return json({ok:true});
+ }
+ if(path==='/api/approve'){
+ if(demo(env))return fail('Test accounts are already approved.',403);
+ const result=await run("UPDATE profiles SET approved=1 WHERE uid=? AND role='student'",String(b.uid||''));return result.meta.changes?json({ok:true}):fail('Student not found',404);
+ }
+ if(path==='/api/invite'){
+ if(demo(env))return fail('Inviting real staff is disabled in test mode.',403);
+ const address=String(b.email||'').trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)||address.length>254)return fail('Enter a valid email.');
+ const existing=await first('SELECT uid FROM profiles WHERE email=?',address);
+ if(existing)return fail('This email already has a profile. Use a separate staff account.');
+ await run('INSERT OR IGNORE INTO staff_invites(email,created_at) VALUES(?,?)',address,ts);return json({ok:true});
+ }
+ if(path==='/api/collect'||path==='/api/return'){
+ const r=await first('SELECT * FROM reservations WHERE id=?',String(b.id||''));if(!r||r.cancelled_at)return fail('Reservation not found.',404);
+ if(path==='/api/collect'){
+ if(r.collected_at||!r.notified_at||r.day!==t.day||t.minute<Math.max(0,r.start-30)||t.minute>=r.end)return fail('Collection requires advance notification and the collection window (30 minutes before start until end).');
+ const result=await run('UPDATE reservations SET collected_at=? WHERE id=? AND collected_at IS NULL AND cancelled_at IS NULL AND NOT EXISTS(SELECT 1 FROM reservations WHERE collected_at IS NOT NULL AND returned_at IS NULL)',ts,r.id);
+ if(!result.meta.changes)return fail('The room key is already checked out.',409);
+ }else{
+ if(!r.collected_at||r.returned_at)return fail('No outstanding key on this reservation.');
+ await run('UPDATE reservations SET returned_at=? WHERE id=? AND returned_at IS NULL',ts,r.id);
+ }
+ return json({ok:true});
+ }
+ return fail('Not found',404);
+ }catch(e){console.error('Room request failed',e.message);return fail('Something went wrong. Please try again.',500);}
+}};
+const HTML=String.raw`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>1337 Interview Rooms</title><style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;color:#182136;background:#f4f6fa;font-synthesis:none;--purple:#5149d6;--ink:#172036;--muted:#69758a;--line:#e3e7ef;--green:#dff5eb;--greenText:#17654a}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,a,input,select{outline-offset:4px}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.48}a{color:inherit;text-decoration:none}button{border:0;background:transparent;color:inherit}header{height:68px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 28px;position:sticky;top:0;z-index:5}.brand{display:flex;align-items:center;gap:14px}.logo{font-family:monospace;font-weight:900;font-size:29px;letter-spacing:-3px;color:#172036}.brand-line{height:30px;width:1px;background:var(--line)}.brand-name{font-size:15px;font-weight:750}.brand-name small{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}.head-right{display:flex;gap:18px;align-items:center}.stafflink{font-size:14px;color:var(--purple);font-weight:700}.avatar{width:34px;height:34px;background:#e9e7ff;border-radius:50%;color:var(--purple);display:grid;place-items:center;font-weight:800}.profile{display:flex;align-items:center;gap:9px}.profile strong{font-size:14px}.profile small{display:block;color:var(--muted);font-size:12px}.layout{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:calc(100vh - 68px)}aside{background:#fff;border-right:1px solid var(--line);padding:26px 18px;display:flex;flex-direction:column;gap:24px}.room-mini{padding:16px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,#f7f6ff,#fff)}.room-icon{height:40px;width:40px;display:grid;place-items:center;background:var(--purple);color:white;border-radius:12px;font-size:22px;margin-bottom:12px}.room-mini strong{display:block;font-size:15px}.room-mini small{display:block;font-size:13px;color:var(--muted);line-height:1.5;margin-top:4px}.nav-label{font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:#8792a4;font-weight:700;margin:0 10px 8px}.nav{display:flex;flex-direction:column;gap:5px}.nav button{display:flex;align-items:center;gap:13px;text-align:left;padding:12px 12px;border-radius:10px;font-weight:650;font-size:14px;color:#546079}.nav button.on{background:#edeaff;color:#4840ca}.nav button:hover{background:#f1f2f8}.nav-icon{font-size:18px;min-width:20px;text-align:center}.side-foot{margin-top:auto;color:var(--muted);font-size:12px;line-height:1.6;padding:10px}.main{max-width:1550px;width:100%;margin:0 auto;padding:32px 34px 40px;min-width:0}.intro{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin-bottom:24px}.eyebrow{display:flex;gap:7px;align-items:center;color:var(--purple);font-size:13px;font-weight:700;margin-bottom:8px}.eyebrow:before{content:"";background:var(--purple);width:7px;height:7px;border-radius:50%}h1{font-size:31px;letter-spacing:-1.2px;margin:0 0 7px;font-weight:790}h2{font-size:19px;letter-spacing:-.35px;margin:0}p{margin:0;color:var(--muted);line-height:1.55}.primary,.secondary,.danger{padding:11px 16px;border-radius:9px;font-weight:720;font-size:14px;white-space:nowrap}.primary{color:#fff;background:var(--purple);box-shadow:0 3px 7px #5149d624}.primary:hover{background:#4036c4}.secondary{border:1px solid var(--line);background:#fff}.secondary:hover{background:#f4f5fb}.danger{background:#fff1f1;color:#ab3345;border:1px solid #f3d6db}.panel{background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 3px 12px #22375b06}.summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-bottom:22px}.summary>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;align-items:center;gap:12px}.metric-icon{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:19px;background:#edf0ff;color:var(--purple)}.metric-icon.green{background:#e7f7ef;color:#278259}.metric-icon.orange{background:#fff4e5;color:#b26b27}.metric strong{display:block;font-size:21px;line-height:1.2}.metric span{font-size:13px;color:var(--muted)}.calendar-head{padding:19px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.cal-title{display:flex;flex-direction:column;gap:5px}.cal-title small{font-size:12px;color:var(--muted)}.controls{display:flex;align-items:center;gap:7px}.navbtn{height:34px;width:34px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:19px}.navbtn:hover{background:#f2f3fa}.legend{display:flex;gap:17px;flex-wrap:wrap;padding:12px 20px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}.legend span{display:flex;align-items:center;gap:7px}.swatch{width:12px;height:12px;border-radius:3px;border:1px solid #c5ccda}.swatch.open{background:#dcf5e8;border-color:#b6e4cb}.swatch.res{background:#fce1e3;border-color:#ef9ca5}.swatch.own{background:#d9d5ff;border-color:#8c83ed}.swatch.closed{background:#f6f7fa}.calendar-scroll{overflow:auto;max-height:520px;scrollbar-color:#c5cbd8 transparent}.calendar-grid{display:grid;grid-template-columns:64px repeat(7,minmax(100px,1fr));min-width:780px}.day-head{position:sticky;top:0;z-index:2;background:white;border-right:1px solid var(--line);border-bottom:1px solid var(--line);height:57px;text-align:center;padding-top:8px;font-size:12px;font-weight:650;color:var(--muted)}.day-head strong{display:block;font-size:19px;color:var(--ink);margin-top:2px}.day-head.today strong{color:var(--purple);background:#edeaff;border-radius:8px;width:35px;margin:2px auto 0}.zone{font-size:10px;padding:13px 0;white-space:nowrap;text-align:center}.hours{background:#fff;position:relative;min-height:1920px;border-right:1px solid var(--line)}.hour{height:80px;border-top:1px solid var(--line);text-align:center;padding-top:4px;color:#8390a3;font-size:11px;font-variant-numeric:tabular-nums}.daycol{height:1920px;position:relative;border-right:1px solid var(--line);background:repeating-linear-gradient(to bottom,#f9fafc 0,#f9fafc 19px,#eceef3 19px,#eceef3 20px);touch-action:pan-y}.daycol:nth-child(odd){background:repeating-linear-gradient(to bottom,#f6f8fa 0,#f6f8fa 19px,#e9ecf2 19px,#e9ecf2 20px)}.daycol.past{opacity:.65}.cellblock{position:absolute;left:4px;right:4px;border-radius:6px;overflow:hidden;padding:5px 6px;font-size:11px;line-height:1.25;font-weight:700;pointer-events:auto;text-align:left;white-space:nowrap}.cellblock.open{background:#e2f6eb;color:#1c6c4c;border-left:3px solid #5cba8b}.cellblock.res{background:#fce1e3;color:#9e263a;border-left:3px solid #e34f65}.cellblock.own{background:#e4e0ff;color:#4840c5;border-left:3px solid #655add}.cellblock span{display:block;font-weight:560;opacity:.87;margin-top:3px}.cellblock.open:hover{filter:brightness(.97);outline:1px solid #54b782}.cellblock.res,.cellblock.own{cursor:default}.selection{position:absolute;left:2px;right:2px;background:#7164ee50;outline:2px solid var(--purple);border-radius:5px;pointer-events:none;z-index:3;color:#312694;font-weight:800;font-size:11px;padding:5px;overflow:hidden;white-space:nowrap}.daycol.selectable{cursor:crosshair}.cellblock.open{cursor:crosshair}.nowline{position:absolute;left:0;right:0;height:2px;background:#e25e71;z-index:1;pointer-events:none}.hint{padding:12px 20px;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}.bottom{margin-top:20px;display:grid;grid-template-columns:1.2fr 1fr;gap:17px}.info{padding:20px}.info h2{margin-bottom:15px}.rules-list{display:grid;gap:13px}.rule{display:flex;gap:11px;align-items:flex-start}.rule-icon{width:31px;height:31px;border-radius:8px;background:#eeedff;color:var(--purple);display:grid;place-items:center;flex-shrink:0;font-weight:750}.rule strong{font-size:14px;display:block;margin:0 0 2px}.rule p{font-size:13px}.room-loc{background:#f7f8fc;border-radius:10px;padding:15px;margin-top:15px;display:flex;gap:11px;color:var(--muted);font-size:14px;line-height:1.5}.room-loc strong{display:block;color:var(--ink)}.empty{text-align:center;padding:28px 16px;color:var(--muted);font-size:14px}.empty-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#f1f0ff;color:var(--purple);font-size:23px;margin:0 auto 12px}.empty strong{display:block;font-size:15px;color:var(--ink);margin-bottom:5px}.banner{background:#fff8e9;border:1px solid #f1deb1;color:#8b601b;padding:13px 16px;border-radius:10px;margin-bottom:18px;font-size:14px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:14px}.banner .secondary{background:white}.record{padding:14px 0;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}.record:first-child{border-top:0}.record strong{font-size:15px;display:block}.record small{display:block;font-size:12px;color:var(--muted);margin-top:3px}.status{display:inline-block;background:#edf0f6;border-radius:6px;padding:5px 8px;font-weight:700;font-size:12px;color:#59677c}.status.good{background:#e4f5eb;color:#23754e}.status.wait{background:#fff2d9;color:#a26a12}.status.bad{background:#fce6e8;color:#a83b4a}.records-panel{padding:20px;margin-bottom:20px}.table-wrap{overflow:auto}.records-table{width:100%;border-collapse:collapse;font-size:14px;min-width:750px}.records-table th{text-align:left;color:var(--muted);font-size:12px;padding:12px 10px;border-bottom:1px solid var(--line);font-weight:700}.records-table td{padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:top}.records-table td small{display:block;color:var(--muted);font-size:12px;margin-top:4px}.action-row{display:flex;gap:6px;flex-wrap:wrap}.action-row button{font-size:12px;padding:8px 9px}.filter-row{display:flex;gap:10px;align-items:center;margin:14px 0;flex-wrap:wrap}.filter-row input{flex:1;min-width:180px}.formrow{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:7px;margin:13px 0}.field label{font-weight:650;font-size:13px;color:#43506a}input,select{color:var(--ink);background:#fff;border:1px solid #d8deea;border-radius:8px;padding:11px 12px;width:100%}input:focus,select:focus{border-color:var(--purple);outline-color:#b9b3ff}.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5;color:#4b566b;margin:12px 0}.check input{width:17px;height:17px;flex-shrink:0;margin-top:3px}dialog{width:min(96vw,460px);border:0;padding:0;border-radius:17px;box-shadow:0 24px 90px #17203645;color:var(--ink)}dialog::backdrop{background:#17203666;backdrop-filter:blur(2px)}.dialog-body{padding:25px}.dialog-title{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.dialog-title button{font-size:22px;color:var(--muted)}.dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:18px}.error{font-size:13px;color:#b03049;padding:10px 0;display:none}.toast{position:fixed;bottom:24px;right:24px;padding:14px 18px;border-radius:10px;color:white;background:#273a52;box-shadow:0 9px 30px #0002;z-index:10;max-width:90vw;font-size:14px}.toast.bad{background:#a83249}.auth-card{max-width:530px;margin:55px auto;padding:34px}.auth-card h1{margin:12px 0}.auth-card .primary{width:100%;display:block;text-align:center;margin-top:16px}.auth-card .secondary{width:100%;display:block;text-align:center;margin-top:12px}.auth-card p{font-size:15px}.tabs{display:flex;gap:8px}.tabs button{font-size:14px;border-radius:8px;padding:9px 12px;border:1px solid var(--line)}.tabs button.active{background:#edeaff;color:var(--purple);border-color:#d8d3ff}.subsection{margin-top:22px}.muted{color:var(--muted);font-size:13px}.hidden{display:none!important}footer{font-size:12px;color:#8792a4;text-align:center;margin-top:24px}.loader{padding:60px;text-align:center;color:var(--muted)}
+@media(max-width:1050px){.layout{grid-template-columns:200px minmax(0,1fr)}aside{padding:20px 12px}.main{padding:25px 20px}.bottom{grid-template-columns:1fr}.summary>div{padding:12px}.metric-icon{width:32px;height:32px}.metric strong{font-size:18px}.metric span{font-size:12px}}
+@media(max-width:700px){header{padding:0 14px;height:62px}.brand-name{font-size:12px}.brand-name small{display:none}.head-right{gap:10px}.profile strong,.profile small,.brand-line{display:none}.stafflink{font-size:12px}.layout{display:block}aside{padding:10px 14px;display:block;border-right:0;border-bottom:1px solid var(--line)}.room-mini,.nav-label,.side-foot{display:none}.nav{flex-direction:row;overflow:auto}.nav button{white-space:nowrap;padding:9px 12px;font-size:12px}.nav-icon{font-size:15px}.main{padding:19px 14px}.intro{flex-wrap:wrap;margin-bottom:18px}h1{font-size:26px}.intro p{font-size:14px}.summary{gap:7px}.summary>div{display:block;padding:10px}.metric-icon{display:none}.metric strong{font-size:17px}.metric span{font-size:11px}.calendar-head{padding:14px}.legend{padding:11px 14px;gap:10px}.calendar-scroll{max-height:480px}.calendar-grid{grid-template-columns:53px repeat(7,minmax(86px,1fr));min-width:655px}.bottom{margin-top:14px}.info{padding:16px}.auth-card{margin:25px 0;padding:23px}.formrow{grid-template-columns:1fr 1fr}.head-right .stafflink{max-width:98px}.banner{align-items:flex-start;flex-direction:column}.calendar-head h2{font-size:17px}}
+</style></head><body>
+<header><a class="brand" href="/"><div class="logo">1337</div><div class="brand-line"></div><div class="brand-name">Interview Rooms<small>Campus services</small></div></a><div class="head-right"><a class="stafflink" id="modeLink" href="/staff">Staff portal</a><div class="profile" id="profile"></div></div></header>
+<div class="layout"><aside><div class="room-mini"><div class="room-icon">▦</div><strong>Interview room</strong><small>Working Space<br>Opposite C4</small></div><div><div class="nav-label">Workspace</div><nav class="nav" id="nav"></nav></div><div class="side-foot">1337 · Bocal<br>Room reservation service<br><a href="#" id="signout" onclick="signOut(event)" style="color:var(--purple)">Sign out</a></div></aside><main class="main" id="main"><div class="loader">Loading room calendar…</div></main></div>
+<dialog id="modal"><div class="dialog-body" id="modalbody"></div></dialog><div id="toast" class="toast hidden" role="status"></div>
+<script>
+const DEMO=__DEMO_MODE__;
+const $=id=>document.getElementById(id), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), staffMode=location.pathname==='/staff';
+let session=null,week=null,calendar={slots:[],rows:[]},mine=[],staffData={rows:[],students:[],invites:[]},view='calendar',filter='',statusFilter='all';
+function plus(d,n){let a=new Date(d+'T12:00:00Z');a.setUTCDate(a.getUTCDate()+n);return a.toISOString().slice(0,10)}
+function monday(d){return plus(d,-((new Date(d+'T12:00Z').getUTCDay()+6)%7))}
+function fmt(d,opts){return new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:'UTC'},opts)).format(new Date(d+'T12:00:00Z'))}
+function range(d){let last=plus(d,6);return fmt(d,{day:'numeric',month:'short'})+' – '+fmt(last,{day:'numeric',month:'short',year:'numeric'})}
+function clock(n){return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+function parseTime(t){let p=t.split(':').map(Number);return p[0]*60+p[1]}
+function stamp(s){return s?new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Casablanca',dateStyle:'medium',timeStyle:'short'}).format(new Date(s)):'—'}
+async function api(path,body){let r=await fetch('/api/'+path,body===undefined?{headers:{'X-Room-Portal':staffMode?'staff':'student'}}:{method:'POST',headers:{'Content-Type':'application/json','X-Room-Portal':staffMode?'staff':'student'},body:JSON.stringify(body)});let d=await r.json();if(!r.ok)throw Error(d.error||'Request failed');return d}
+let timer;
+function toast(msg,bad){let t=$('toast');t.textContent=msg;t.className='toast'+(bad?' bad':'');clearTimeout(timer);timer=setTimeout(()=>t.classList.add('hidden'),4200)}
+function status(r){if(r.cancelled_at)return ['Cancelled','bad'];if(r.returned_at)return ['Key returned','good'];if(r.collected_at)return ['Key collected','wait'];if(r.day<session.today||(r.day===session.today&&r.end<=session.minute))return ['Past / no checkout','bad'];if(r.notified_at)return ['Bocal notified','good'];return ['Reserved','']}
+function badge(r){let s=status(r);return '<span class="status '+s[1]+'">'+s[0]+'</span>'}
+function modal(html){$('modalbody').innerHTML=html;$('modal').showModal()}
+function closeModal(){$('modal').close()}
+function signOut(e){e.preventDefault();if(DEMO){fetch('/api/demo-logout',{method:'POST'}).finally(()=>location.reload());return}if(staffMode){window.top.location.href='/signout-with-chatgpt?returnTo=%2Fstaff';return}fetch('/auth/42/logout',{method:'POST'}).finally(()=>location.assign('/'))}
+async function demoSignIn(){
+ try{await api('demo-login',{role:staffMode?'staff':'student'});location.reload()}catch(e){toast(e.message,true)}
+}
+function auth(){
+ if(DEMO){
+ $('main').innerHTML='<div class="auth-card panel"><div class="room-icon">'+(staffMode?'♙':'▦')+'</div><span class="status wait">Private test mode</span><h1>'+(staffMode?'Test staff account':'Test student account')+'</h1><p>'+(staffMode?'Sign in as teststaff to open slots, review reservations and record key handovers.':'Sign in as teststudent to book open slots and test reservation rules.')+'</p><button class="primary" onclick="demoSignIn()">Sign in as '+(staffMode?'teststaff':'teststudent')+'</button><a class="secondary" href="'+(staffMode?'/':'/staff')+'">Switch to '+(staffMode?'student':'staff')+' test account</a><p style="margin-top:16px">Test data is isolated. Real 42 sign-in and campus access are disabled.</p></div>';return
+ }
+ const a=staffMode?'Staff sign in':'Welcome to Reservations';
+ const errors={not_configured:'42 Intra sign-in is not configured yet.',invalid_state:'Your sign-in session expired. Please try again.',token_failed:'42 could not complete authentication. Please try again.',identity_failed:'We could not verify your Intra account.',campus_required:'This service is reserved for verified 1337 students.',login_failed:'Sign-in could not be completed. Please try again.'};
+ const error=errors[new URLSearchParams(location.search).get('auth_error')];
+ $('main').innerHTML='<div class="auth-card panel"><div class="room-icon">▦</div><h1>'+a+'</h1><p>'+(staffMode?'Sign in using your authorized staff account.':'Sign in with your 42 Intra account to book the interview room and manage your reservations.')+'</p>'+(error?'<div class="banner" style="margin-top:16px">'+esc(error)+'</div>':'')+'<a class="primary" href="'+(staffMode?'/signin-with-chatgpt?returnTo=%2Fstaff':'/auth/42/start')+'" target="_top">Continue with '+(staffMode?'ChatGPT':'42 Intra')+'</a>'+(staffMode?'':'<p style="margin-top:16px">Access is limited to verified 1337 students. Your identity is visible only to authorized Bocal staff.</p>')+'</div>'
+}
+async function boot(){
+ $('modeLink').textContent=staffMode?'Student portal':'Staff portal';$('modeLink').href=staffMode?'/':'/staff';
+ try{session=await api('session');week=monday(session.today);await refresh();}catch(e){if(e.message.includes('Sign in'))auth();else $('main').innerHTML='<div class="auth-card panel"><h1>Unable to load</h1><p>'+esc(e.message)+'</p><button class="primary" onclick="location.reload()">Retry</button></div>'}
+}
+function menu(){let links=staffMode?[['calendar','▦','Manage slots'],['records','≡','Reservation records'],['accounts','♙','Access management'],['rules','ⓘ','Room rules']]:[['calendar','▦','Room calendar'],['mine','◷','My reservations'],['rules','ⓘ','Room rules']];$('nav').innerHTML=links.map(x=>'<button class="'+(view===x[0]?'on':'')+'" onclick="navigate(\''+x[0]+'\')"><span class="nav-icon">'+x[1]+'</span>'+x[2]+'</button>').join('');}
+async function refresh(){
+ session=await api('session');let me=session.me;
+ if(me){$('profile').innerHTML='<div class="avatar">'+esc(me.login.slice(0,1).toUpperCase())+'</div><div><strong>'+esc(me.login)+'</strong><small>'+esc(me.role==='staff'?'Bocal staff':'Student')+'</small></div>'}
+ else $('profile').innerHTML='<div class="avatar">?</div>';
+ if(staffMode&&me?.role!=='staff'){
+ menu();if(me){$('main').innerHTML='<div class="auth-card panel"><h1>Staff access only</h1><p>Your current account is not authorized as Bocal staff.</p><a class="primary" href="/">Go to student portal</a><a class="secondary" href="/signout-with-chatgpt?returnTo=%2Fstaff" target="_top">Switch account</a></div>';return}
+ register(true);return
+ }
+ if(staffMode&&me?.role==='staff'){staffData=await api('staff')}
+ calendar=await api('calendar?from='+week);mine=(await api('mine')).rows;
+ render()
+}
+function navigate(v){view=v;filter='';statusFilter='all';render()}
+function register(isStaff){$('main').innerHTML='<div class="auth-card panel"><div class="room-icon">'+(isStaff?'♙':'▦')+'</div><h1>'+(isStaff?'Bocal staff access':'Create your student profile')+'</h1><p>'+(isStaff?(session.bootstrap?'Set up the initial administrator while this site is private.':'Sign in with an email previously invited by Bocal.'):'Enter your Intra login. Bocal will verify and approve your account before you can book.')+'</p><form id="regform"><div class="field"><label for="login">Intra login</label><input id="login" required autocomplete="username" placeholder="e.g. acharik" maxlength="20" pattern="[a-zA-Z][a-zA-Z0-9_-]{1,19}"></div><div class="field"><label>Authenticated account</label><p>'+esc(session.email)+'</p></div><button class="primary" type="submit">'+(isStaff?'Activate staff access':'Request student access')+'</button><div class="error" id="regerr"></div></form></div>'; $('regform').onsubmit=async e=>{e.preventDefault();let btn=e.target.querySelector('button');btn.disabled=true;try{await api('register',{login:$('login').value,staff:isStaff});await refresh();toast(isStaff?'Staff access activated.':'Access request sent to Bocal.')}catch(err){$('regerr').textContent=err.message;$('regerr').style.display='block';btn.disabled=false}}}
+function rules(){return '<div class="rules-list"><div class="rule"><span class="rule-icon">01</span><div><strong>Reserve in advance</strong><p>Your Intra login is verified automatically. Select the date, start time and duration. The room is reserved on a first-come, first-served basis.</p></div></div><div class="rule"><span class="rule-icon">02</span><div><strong>Notify Bocal the day before</strong><p>Open My reservations and select “Notify Bocal” on the day before your interview. This records your notice for staff.</p></div></div><div class="rule"><span class="rule-icon">03</span><div><strong>Collect the key 30 minutes before</strong><p>Visit the Bocal with your booking and collect the key. Staff record the actual handover time.</p></div></div><div class="rule"><span class="rule-icon">04</span><div><strong>Return the key immediately afterward</strong><p>Return the key to Bocal as soon as your interview finishes. Staff record the return.</p></div></div></div>'}
+function intro(title,subtitle,action){return (DEMO?'<div class="banner"><span><strong>Private test mode</strong> · Signed in as '+esc(session?.me?.login||'test account')+' · No real reservations.</span><a class="secondary" href="'+(staffMode?'/':'/staff')+'">Switch test account</a></div>':'')+'<div class="intro"><div><div class="eyebrow">'+(staffMode?'Bocal staff portal':'1337 · Campus services')+'</div><h1>'+title+'</h1><p>'+subtitle+'</p></div>'+(action||'')+'</div>'}
+function empty(title,sub){return '<div class="empty"><div class="empty-icon">▦</div><strong>'+title+'</strong>'+sub+'</div>'}
+function render(){menu();if(staffMode&&session.me?.role!=='staff')return;
+ if(view==='rules'){$('main').innerHTML=intro('Room rules','Everything you need to know before your interview.')+'<div class="panel info">'+rules()+'<div class="room-loc">⌖ <div><strong>Interview Room · Working Space</strong>Opposite C4 · Collect and return the key at Bocal.</div></div></div>';return}
+ if(view==='mine'){renderMine();return}
+ if(view==='records'){renderRecords();return}
+ if(view==='accounts'){renderAccounts();return}
+ renderCalendar()
+}
+function canBook(){return !!session.me?.approved}
+function renderCalendar(){
+ let active=mine.filter(r=>!r.cancelled_at&&r.day>=session.today).length;
+ let total=calendar.slots.filter(s=>s.day>=(staffMode?session.today:plus(session.today,1))&&!calendar.rows.some(r=>r.day===s.day&&r.start<=s.minute&&r.end>s.minute)).length;
+ let pending=staffData.rows.filter(r=>r.notified_at&&!r.cancelled_at&&!r.collected_at&&r.day>=session.today).length;
+ const action=staffMode?'<button class="primary" onclick="openDialog(\'open\')">+ Open slots</button>':'<button class="primary" onclick="reserveClick()">+ Reserve room</button>';
+ let html=intro(staffMode?'Manage slots':'Interview room calendar',staffMode?'Open availability, manage bookings and keep the room running smoothly.':'Book an available time for your next interview at the Working Space.',action);
+ if(!staffMode&&!session.me){auth();return;}
+ else if(!staffMode&&!session.me?.approved)html+='<div class="banner">Your Intra login is awaiting Bocal approval. You can browse the schedule while you wait.</div>';
+ html+='<div class="summary"><div><span class="metric-icon green">◷</span><div class="metric"><strong>'+Math.floor(total*15/60)+'h '+(total*15%60?total*15%60+'m':'')+'</strong><span>Available this week</span></div></div><div><span class="metric-icon">▦</span><div class="metric"><strong>'+calendar.rows.length+'</strong><span>Reservations this week</span></div></div><div><span class="metric-icon orange">◉</span><div class="metric"><strong>'+(staffMode?pending:active)+'</strong><span>'+(staffMode?'Notified bookings':'My upcoming bookings')+'</span></div></div></div>';
+ html+='<section class="panel"><div class="calendar-head"><div class="cal-title"><h2>'+range(week)+'</h2><small>Weekly schedule · Casablanca time</small></div><div class="controls"><button class="secondary" onclick="goWeek(0)">Today</button><button class="navbtn" aria-label="Previous week" onclick="goWeek(-7)">‹</button><button class="navbtn" aria-label="Next week" onclick="goWeek(7)">›</button>'+(staffMode?'<button class="secondary" onclick="openDialog(\'close\')">Close slots</button>':'')+'</div></div><div class="legend"><span><i class="swatch open"></i>Available</span><span><i class="swatch res"></i>Reserved</span><span><i class="swatch own"></i>My reservation</span><span><i class="swatch closed"></i>Unavailable</span></div><div class="calendar-scroll" id="scroll"><div class="calendar-grid"><div class="day-head zone">UTC'+esc(new Intl.DateTimeFormat('en',{timeZone:'Africa/Casablanca',timeZoneName:'shortOffset'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')?.value.replace('GMT','')||'')+'</div>';
+ let days=Array.from({length:7},(_,i)=>plus(week,i));
+ for(let day of days)html+='<div class="day-head '+(day===session.today?'today':'')+'">'+fmt(day,{weekday:'short'})+'<strong>'+fmt(day,{day:'numeric'})+'</strong></div>';
+ html+='<div class="hours">'+Array.from({length:24},(_,i)=>'<div class="hour">'+clock(i*60)+'</div>').join('')+'</div>';
+ for(let day of days){let booked=calendar.rows.filter(r=>r.day===day), free=calendar.slots.filter(s=>s.day===day&&(staffMode||day>session.today)&&!booked.some(r=>r.start<=s.minute&&r.end>s.minute)).map(s=>s.minute).sort((a,b)=>a-b), blocks=[];
+ for(let m of free){let last=blocks.at(-1);if(last&&last.end===m)last.end=m+15;else blocks.push({start:m,end:m+15})}
+ html+='<div class="daycol '+(day<session.today?'past':(staffMode||day>session.today?'selectable':''))+'" data-day="'+day+'" aria-label="'+day+'">';
+ for(let b of blocks)html+=block(day,b,'open','Available');
+ for(let b of booked){let r=staffMode?staffData.rows.find(r=>r.day===day&&r.start===b.start&&r.end===b.end&&!r.cancelled_at):null;html+=block(day,b,b.own_id?'own':'res',staffMode&&r?esc(r.login):(b.own_id?'My reservation':'Reserved'))}
+ if(day===session.today)html+='<div class="nowline" style="top:'+(session.minute/15*20)+'px"></div>';
+ html+='</div>'}
+ html+='</div></div><div class="hint">'+(staffMode?'Click and drag across the calendar to open a time range. Click Close slots to remove unreserved availability.':'Click and drag across green availability to select your interview time range. Confirm your selection. Red reservations are anonymous and unavailable.')+'</div></section>';
+ html+='<div class="bottom"><section class="panel info"><h2>'+(staffMode?'Next key handovers':'My upcoming reservations')+'</h2><div id="upcoming">'+upcoming()+'</div><button class="secondary" style="margin-top:12px" onclick="navigate(\''+(staffMode?'records':'mine')+'\')">'+(staffMode?'View all records':'View my reservations')+'</button></section><section class="panel info"><h2>Before your interview</h2>'+rules()+'<div class="room-loc">⌖ <div><strong>Working Space · Opposite C4</strong>Key collection and return at Bocal</div></div></section></div><footer>1337 Interview Rooms · Campus time: Africa/Casablanca</footer>';
+ let prev=$('scroll')?.scrollTop;$('main').innerHTML=html;$('scroll').scrollTop=prev??(8*80);attachGrid();
+}
+function block(day,b,type,label){
+ let h=(b.end-b.start)/15*20, top=b.start/15*20, visible=h>=38;
+ return '<div class="cellblock '+type+'" data-type="'+type+'" data-start="'+b.start+'" data-end="'+b.end+'" style="top:'+top+'px;height:'+Math.max(18,h-2)+'px" title="'+label+' · '+clock(b.start)+' – '+clock(b.end)+'">'+label+(visible?'<span>'+clock(b.start)+'–'+clock(b.end)+'</span>':'')+'</div>';
+}
+function attachGrid(){
+ let drag=null;
+ for(let col of document.querySelectorAll('.daycol')){
+ col.addEventListener('pointerdown',e=>{if(e.button!==0)return;let day=col.dataset.day,type=e.target.closest('.cellblock')?.dataset.type;if(type==='res'||type==='own')return;if(!staffMode&&type!=='open')return;if(day<session.today||(!staffMode&&day===session.today)){if(!staffMode)toast('Same-day reservations are not allowed.',true);return}let m=Math.max(0,Math.min(1425,Math.floor((e.clientY-col.getBoundingClientRect().top)/20)*15));let clicked=e.target.closest('.cellblock');let lo=staffMode?0:Number(clicked.dataset.start),hi=staffMode?1440:Number(clicked.dataset.end);m=Math.max(lo,Math.min(hi-15,m));drag={col,day,start:m,end:m+15,y:e.clientY,lo,hi};if(e.pointerType==='mouse'){e.preventDefault();col.setPointerCapture(e.pointerId);let s=document.createElement('div');s.className='selection';col.appendChild(s);drag.el=s;draw()}});
+ col.addEventListener('pointermove',e=>{if(!drag||drag.col!==col||!drag.el)return;let m=Math.max(0,Math.min(1425,Math.floor((e.clientY-col.getBoundingClientRect().top)/20)*15));m=Math.max(drag.lo,Math.min(drag.hi-15,m));drag.end=m+15;draw()});
+ col.addEventListener('pointerup',e=>{if(!drag||drag.col!==col)return;let d=drag;drag=null;d.el?.remove();if(e.pointerType!=='mouse'&&Math.abs(e.clientY-d.y)>12)return;let s=Math.min(d.start,d.end-15),end=Math.max(d.start+15,d.end);if(!staffMode&&!canBook()){reserveClick();return}openDialog(staffMode?'open':'book',d.day,s,end)});
+ col.addEventListener('pointercancel',()=>{drag?.el?.remove();drag=null});
+ }
+ function draw(){let s=Math.min(drag.start,drag.end-15),end=Math.max(drag.start+15,drag.end);drag.el.style.top=(s/15*20)+'px';drag.el.style.height=((end-s)/15*20)+'px';drag.el.textContent=clock(s)+' – '+clock(end)+' · '+(end-s)+' min'}
+}
+async function goWeek(n){week=n?plus(week,n):monday(session.today);try{calendar=await api('calendar?from='+week);renderCalendar()}catch(e){toast(e.message,true)}}
+function reserveClick(){if(!session.me){auth();return}if(!canBook()){toast('Bocal approval is required before booking.',true);return}openDialog('book')}
+function openDialog(kind,day,start,end){
+ if(kind==='book'&&!canBook())return reserveClick();
+ day=day||plus(session.today,1);start=start??9*60;end=end??start+45;
+ const title=kind==='open'?'Open availability':kind==='close'?'Close availability':'Reserve interview room';
+ modal('<div class="dialog-title"><h2>'+title+'</h2><button aria-label="Close" onclick="closeModal()">×</button></div><p>'+(kind==='book'?'Pick a date, start time and interview duration.':'Select the date and time range to '+(kind==='open'?'make available.':'remove from the calendar.'))+'</p><form id="slotform"><div class="field"><label for="day">Date</label><input id="day" type="date" required min="'+(kind==='book'?plus(session.today,1):session.today)+'" value="'+day+'"></div><div class="formrow"><div class="field"><label for="start">Start time</label><select id="start">'+times(start,false)+'</select></div><div class="field"><label for="end">End time</label><select id="end">'+times(end,true)+'</select></div></div><p id="duration" class="muted"></p>'+(kind==='book'?'<label class="check"><input type="checkbox" id="agree" required><span>I agree to notify Bocal the day before, collect the key 30 minutes before, and return it immediately after the interview.</span></label>':'')+'<div class="error" id="sloterr"></div><div class="dialog-actions"><button type="button" class="secondary" onclick="closeModal()">Cancel</button><button type="submit" class="primary">'+(kind==='book'?'Confirm reservation':kind==='open'?'Open slots':'Close slots')+'</button></div></form>');
+ function duration(){let n=Number($('end').value)-Number($('start').value);$('duration').textContent=n>0?'Duration: '+n+' minutes':'End time must be after start.'}
+ $('start').onchange=duration;$('end').onchange=duration;duration();
+ $('slotform').onsubmit=async e=>{e.preventDefault();let btn=e.target.querySelector('[type=submit]');btn.disabled=true;try{await api(kind,{day:$('day').value,start:Number($('start').value),end:Number($('end').value),agree:$('agree')?.checked===true});week=monday($('day').value);closeModal();await refresh();toast(kind==='book'?'Reservation confirmed.':kind==='open'?'Availability opened.':'Availability closed.')}catch(err){$('sloterr').textContent=err.message;$('sloterr').style.display='block';btn.disabled=false}};
+}
+function times(selected,isEnd){let a=[];for(let m=isEnd?15:0;m<=(isEnd?1440:1425);m+=15)a.push('<option value="'+m+'" '+(m===selected?'selected':'')+'>'+clock(m)+'</option>');return a.join('')}
+function notifyButton(r){let can=session.today===plus(r.day,-1)&&!r.notified_at&&!r.cancelled_at;return !r.notified_at&&!r.cancelled_at?'<button class="secondary" '+(can?'':'disabled title="Available the day before your interview"')+' onclick="perform(\'notify\',\''+esc(r.id)+'\')">Notify Bocal</button>':''}
+function cancelButton(r){return !r.cancelled_at&&!r.collected_at&&(r.day>session.today||(r.day===session.today&&r.start>session.minute))?'<button class="danger" onclick="confirmCancel(\''+esc(r.id)+'\')">Cancel</button>':''}
+function upcoming(){let rows=(staffMode?staffData.rows.filter(r=>r.notified_at&&!r.cancelled_at&&!r.returned_at):mine.filter(r=>!r.cancelled_at&&r.day>=session.today)).sort((a,b)=>(a.day+a.start).localeCompare(b.day+b.start)).slice(0,3);
+ return rows.length?rows.map(r=>'<div class="record"><div><strong>'+fmt(r.day,{weekday:'short',day:'numeric',month:'short'})+' · '+clock(r.start)+'–'+clock(r.end)+'</strong><small>'+(staffMode?esc(r.login):'Interview room')+' · '+(r.end-r.start)+' min</small></div>'+badge(r)+'</div>').join(''):empty(staffMode?'No upcoming handovers':'No upcoming reservations',staffMode?'Notified bookings will appear here.':'Select an available time on the calendar.');
+}
+function renderMine(){let rows=mine;
+ $('main').innerHTML=intro('My reservations','Manage your interviews, notifications and key collection.')+'<section class="panel records-panel">'+(rows.length?rows.map(r=>'<div class="record"><div><strong>'+fmt(r.day,{weekday:'short',day:'numeric',month:'long',year:'numeric'})+' · '+clock(r.start)+'–'+clock(r.end)+'</strong><small>'+(r.end-r.start)+' min · Booked '+stamp(r.created_at)+'</small><small>Bocal notice: '+stamp(r.notified_at)+' · Key collection: '+stamp(r.collected_at)+' · Return: '+stamp(r.returned_at)+'</small></div><div class="action-row">'+badge(r)+notifyButton(r)+cancelButton(r)+'</div></div>').join(''):empty('No reservations yet','Your bookings and key records will appear here.'))+'</section><button class="primary" onclick="navigate(\'calendar\')">View calendar</button>';
+}
+function confirmCancel(id){modal('<div class="dialog-title"><h2>Cancel reservation?</h2><button onclick="closeModal()">×</button></div><p>This releases the time for another student. Your cancellation remains in staff records.</p><div class="dialog-actions"><button class="secondary" onclick="closeModal()">Keep reservation</button><button class="danger" onclick="closeModal();perform(\'cancel\',\''+id+'\')">Cancel reservation</button></div>')}
+async function perform(path,id){try{await api(path,{id});await refresh();toast(path==='notify'?'Bocal has been notified.':path==='cancel'?'Reservation cancelled.':path==='collect'?'Key collection recorded.':'Key return recorded.')}catch(e){toast(e.message,true)}}
+function renderRecords(){
+ $('main').innerHTML=intro('Reservation records','Complete Bocal-only records of every booking, key handover and cancellation.')+'<section class="panel records-panel"><h2>All reservations</h2><div class="filter-row"><input id="search" placeholder="Search by Intra login or date" value="'+esc(filter)+'"><select id="statusfilter" style="width:auto"><option value="all">All statuses</option><option value="active">Active</option><option value="collected">Key collected</option><option value="returned">Key returned</option><option value="cancelled">Cancelled</option></select><button class="secondary" onclick="exportCSV()">Export CSV</button></div><div id="rows"></div></section>';
+ $('search').oninput=e=>{filter=e.target.value;tableRows()};$('statusfilter').value=statusFilter;$('statusfilter').onchange=e=>{statusFilter=e.target.value;tableRows()};tableRows();
+}
+function filtered(){let f=filter.toLowerCase();return staffData.rows.filter(r=>(r.login.toLowerCase().includes(f)||r.day.includes(f))&&(statusFilter==='all'||(statusFilter==='cancelled'&&r.cancelled_at)||(statusFilter==='returned'&&r.returned_at)||(statusFilter==='collected'&&r.collected_at&&!r.returned_at)||(statusFilter==='active'&&!r.cancelled_at&&!r.returned_at)))}
+function tableRows(){let rows=filtered();$('rows').innerHTML=rows.length?'<div class="table-wrap"><table class="records-table"><thead><tr><th>Student</th><th>Interview</th><th>Status</th><th>Booked / notified</th><th>Key collection / return</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.login)+'</strong><small>'+esc(r.email)+'</small></td><td>'+esc(r.day)+'<small>'+clock(r.start)+'–'+clock(r.end)+' · '+(r.end-r.start)+' min</small></td><td>'+badge(r)+(r.cancelled_at?'<small>'+stamp(r.cancelled_at)+'</small>':'')+'</td><td>'+stamp(r.created_at)+'<small>Notice: '+stamp(r.notified_at)+'</small></td><td>'+stamp(r.collected_at)+'<small>Return: '+stamp(r.returned_at)+'</small></td><td><div class="action-row">'+(!r.cancelled_at&&!r.collected_at?'<button class="secondary" '+(r.notified_at&&r.day===session.today&&session.minute>=Math.max(0,r.start-30)&&session.minute<r.end?'':'disabled')+' onclick="perform(\'collect\',\''+r.id+'\')">Collect key</button>':'')+(r.collected_at&&!r.returned_at?'<button class="primary" onclick="perform(\'return\',\''+r.id+'\')">Return key</button>':'')+cancelButton(r)+'</div></td></tr>').join('')+'</tbody></table></div>':empty('No matching reservations','Records appear whenever students reserve the room.')}
+function exportCSV(){const csv=val=>'"'+String(val??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';let data=[['login','email','date','start','end','booked_at','notified_at','collected_at','returned_at','cancelled_at'],...filtered().map(r=>[r.login,r.email,r.day,clock(r.start),clock(r.end),r.created_at,r.notified_at,r.collected_at,r.returned_at,r.cancelled_at])].map(r=>r.map(csv).join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download='1337-interview-room-records.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function renderAccounts(){let students=staffData.students; $('main').innerHTML=intro('Access management','Review verified student accounts and invite Bocal staff.')+'<section class="panel records-panel"><h2>Student and staff accounts</h2>'+students.map(s=>'<div class="record"><div><strong>'+esc(s.login)+'</strong><small>'+esc(s.email)+'</small></div><div class="action-row"><span class="status '+(s.approved?'good':'wait')+'">'+(s.role==='staff'?'Staff':s.approved?'Approved':'Pending review')+'</span>'+(!s.approved?'<button class="primary" onclick="approve(\''+esc(s.uid)+'\')">Approve student</button>':'')+'</div></div>').join('')+'</section><section class="panel records-panel"><h2>Invite staff</h2><p class="muted" style="margin-top:8px">Enter the email they use to sign in. This authorizes full staff access; it does not send an email or change Site sharing.</p><form id="inviteform" class="filter-row"><input id="inviteemail" type="email" placeholder="staff@example.com" required><button class="primary">Authorize email</button></form>'+staffData.invites.map(i=>'<div class="record"><strong>'+esc(i.email)+'</strong><span class="status">Authorized</span></div>').join('')+'</section>'; $('inviteform').onsubmit=async e=>{e.preventDefault();try{await api('invite',{email:$('inviteemail').value});await refresh();toast('Staff email authorized.')}catch(err){toast(err.message,true)}}}
+async function approve(uid){try{await api('approve',{uid});await refresh();toast('Student approved.')}catch(e){toast(e.message,true)}}
+boot();
+setInterval(()=>{if(!$('modal').open&&session&&view==='calendar'&&$('scroll'))refresh().catch(()=>{})},60000);
+</script></body></html>`;

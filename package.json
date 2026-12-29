@@ -1,0 +1,11 @@
+{
+  "name": "1337-reservations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22.13.0"},
+  "scripts": {
+    "start": "node scripts/local-server.mjs",
+    "test": "node scripts/test.mjs && node scripts/test-oauth.mjs && node scripts/test-demo.mjs"
+  }
+}
