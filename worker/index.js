@@ -7,7 +7,7 @@ const validRange=(d,s,e)=>validDay(d)&&Number.isInteger(s)&&Number.isInteger(e)&
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 const fail=(message,status=400)=>json({error:message},status);
 const cols='id,uid,day,start,end,created_at,notified_at,collected_at,returned_at,cancelled_at,cancelled_by';
-const SESSION_COOKIE='__Host-reservation42', STATE_COOKIE='__Host-reservation-state';
+const SESSION_COOKIE='__Host-reservation42', STATE_COOKIE='__Host-reservation-state', PORTAL_COOKIE='__Host-reservation-portal';
 const cookie=(req,name)=>(req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'='))?.slice(name.length+1)||'';
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
 const sha=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))),x=>x.toString(16).padStart(2,'0')).join('');
@@ -15,9 +15,10 @@ const setCookie=(name,value,age)=>name+'='+value+'; Path=/; Max-Age='+age+'; Sec
 const demo=env=>env.DEMO_MODE==='1';
 const configured=env=>!demo(env)&&Boolean(env.INTRA42_CLIENT_ID&&env.INTRA42_CLIENT_SECRET&&env.INTRA42_REDIRECT_URI);
 function redirect(to,cookies=[]){const h=new Headers({Location:to,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});for(const c of cookies)h.append('Set-Cookie',c);return new Response(null,{status:303,headers:h})}
-function authError(code){return redirect('/?auth_error='+encodeURIComponent(code),[setCookie(STATE_COOKIE,'',0)])}
+function authError(code){return redirect('/?auth_error='+encodeURIComponent(code),[setCookie(STATE_COOKIE,'',0),setCookie(PORTAL_COOKIE,'',0)])}
 function eligible42(user){
- if(!Number.isInteger(user.id)||!user.login||typeof user.login!=='string'||user['staff?']===true||user['active?']===false||user.kind&&user.kind!=='student')return false;
+ if(!Number.isInteger(user.id)||!user.login||typeof user.login!=='string'||user['active?']===false)return false;
+ if(user['staff?']!==true&&user.kind&&user.kind!=='student')return false;
  return Array.isArray(user.campus)&&user.campus.some(c=>typeof c.name==='string'&&(/1337|khouribga|benguerir|ben guerir|rabat|tetouan|tétouan/i.test(c.name))&&(c.country===undefined||c.country==='Morocco'||c.country==='Maroc'));
 }
 async function oauth(req,env,url){
@@ -31,7 +32,7 @@ async function oauth(req,env,url){
  if(url.pathname==='/auth/42/start'){
  const state=token(), auth=new URL('https://api.intra.42.fr/oauth/authorize');
  auth.search=new URLSearchParams({client_id:env.INTRA42_CLIENT_ID,redirect_uri:env.INTRA42_REDIRECT_URI,response_type:'code',scope:'public',state}).toString();
- return redirect(auth.toString(),[setCookie(STATE_COOKIE,state,600)]);
+ return redirect(auth.toString(),[setCookie(STATE_COOKIE,state,600),setCookie(PORTAL_COOKIE,url.searchParams.get('role')==='staff'?'staff':'student',600)]);
  }
  if(url.pathname!=='/auth/42/callback')return fail('Not found',404);
  const code=url.searchParams.get('code'), state=url.searchParams.get('state');
@@ -43,14 +44,15 @@ async function oauth(req,env,url){
  const identity=await fetch('https://api.intra.42.fr/v2/me',{headers:{authorization:'Bearer '+auth.access_token,accept:'application/json'},redirect:'error'});
  if(!identity.ok)return authError('identity_failed');
  const user=await identity.json();if(!eligible42(user))return authError('campus_required');
+ const role=user['staff?']===true?'staff':'student';if(cookie(req,PORTAL_COOKIE)==='staff'&&role!=='staff')return authError('staff_required');
  const id='intra42:'+user.id, login=String(user.login).toLowerCase(), email=typeof user.email==='string'?user.email.toLowerCase():'';
  const raw=token(), hash=await sha(raw), expiry=Date.now()+12*60*60*1000;
  await env.DB.batch([
- env.DB.prepare("INSERT INTO profiles(uid,email,login,intra_login,role,approved,created_at) VALUES(?,?,?,?,'student',1,?) ON CONFLICT(uid) DO UPDATE SET email=excluded.email,intra_login=excluded.intra_login,approved=1 WHERE profiles.role='student'").bind(id,email,id,login,now()),
+ env.DB.prepare("INSERT INTO profiles(uid,email,login,intra_login,role,approved,created_at) VALUES(?,?,?,?,?,1,?) ON CONFLICT(uid) DO UPDATE SET email=excluded.email,intra_login=excluded.intra_login,role=excluded.role,approved=1").bind(id,email,id,login,role,now()),
  env.DB.prepare('DELETE FROM intra_sessions WHERE expires_at<=?').bind(Date.now()),
  env.DB.prepare('INSERT INTO intra_sessions(token_hash,uid,expires_at) VALUES(?,?,?)').bind(hash,id,expiry)
  ]);
- return redirect('/',[setCookie(STATE_COOKIE,'',0),setCookie(SESSION_COOKIE,raw,12*60*60)]);
+ return redirect(role==='staff'?'/staff':'/',[setCookie(STATE_COOKIE,'',0),setCookie(PORTAL_COOKIE,'',0),setCookie(SESSION_COOKIE,raw,12*60*60)]);
  }catch(e){console.error('42 OAuth callback failed',e?.name||'unknown');return authError('login_failed')}
 }
 async function demoLogin(req,env,url){
@@ -76,11 +78,13 @@ async function identity(req,env){
  const user=await env.DB.prepare("SELECT p.uid,p.email FROM intra_sessions s JOIN profiles p ON p.uid=s.uid WHERE s.token_hash=? AND s.expires_at>? AND p.uid=? AND p.role=?").bind(await sha(raw),Date.now(),'demo:'+role,role).first();
  return user?{uid:user.uid,email:user.email,provider:'demo'}:null;
  }
- if(configured(env)&&req.headers.get('x-room-portal')!=='staff'){
- const raw=cookie(req,SESSION_COOKIE);
- if(!/^[a-f0-9]{64}$/.test(raw))return null;
- const user=await env.DB.prepare('SELECT p.uid,p.email FROM intra_sessions s JOIN profiles p ON p.uid=s.uid WHERE s.token_hash=? AND s.expires_at>? AND p.role=\'student\' AND p.intra_login IS NOT NULL').bind(await sha(raw),Date.now()).first();
- return user?{uid:user.uid,email:user.email,provider:'42'}:null;
+ if(configured(env)){
+ const raw=cookie(req,SESSION_COOKIE),role=req.headers.get('x-room-portal')==='staff'?'staff':'student';
+ if(/^[a-f0-9]{64}$/.test(raw)){
+ const user=await env.DB.prepare("SELECT p.uid,p.email FROM intra_sessions s JOIN profiles p ON p.uid=s.uid WHERE s.token_hash=? AND s.expires_at>? AND p.role=? AND p.intra_login IS NOT NULL AND p.uid LIKE 'intra42:%'").bind(await sha(raw),Date.now(),role).first();
+ if(user)return {uid:user.uid,email:user.email,provider:'42'};
+ }
+ if(role!=='staff')return null;
  }
  const uid=req.headers.get('oai-authenticated-user-id'),email=(req.headers.get('oai-authenticated-user-email')||'').toLowerCase();
  return uid?{uid,email,provider:'chatgpt'}:null;
@@ -235,7 +239,7 @@ export default {async fetch(req,env){
  }
  if(path==='/api/mine'){return json({rows:await all('SELECT '+cols+' FROM reservations WHERE uid=? ORDER BY day DESC,start DESC',uid)});}
  if(path==='/api/staff'){if(!staff)return fail('Staff access required.',403);
- return json({rows:await all("SELECT r.*,CASE WHEN p.uid LIKE 'discord:%' OR p.uid LIKE 'demo:discord:%' THEN COALESCE(p.intra_login,p.login)||' (Discord, unverified)' ELSE COALESCE(p.intra_login,p.login) END AS login,p.email,COALESCE(c.intra_login,c.login) AS collector_login,COALESCE(k.intra_login,k.login) AS returner_login,COALESCE(x.intra_login,x.login) AS canceller_login FROM reservations r JOIN profiles p ON p.uid=r.uid LEFT JOIN profiles c ON c.uid=r.collected_by LEFT JOIN profiles k ON k.uid=r.returned_by LEFT JOIN profiles x ON x.uid=r.cancelled_by ORDER BY r.day DESC,r.start DESC"),students:await all('SELECT uid,COALESCE(intra_login,login) AS login,email,role,approved FROM profiles WHERE uid '+(demo(env)?"LIKE 'demo:%'":"NOT LIKE 'demo:%'")+' ORDER BY approved,login'),invites:demo(env)?[]:await all('SELECT email FROM staff_invites ORDER BY email')});
+ return json({rows:await all("SELECT r.*,CASE WHEN p.uid LIKE 'discord:%' OR p.uid LIKE 'demo:discord:%' THEN COALESCE(p.intra_login,p.login)||' (Discord, unverified)' ELSE COALESCE(p.intra_login,p.login) END AS login,p.email,COALESCE(c.intra_login,c.login) AS collector_login,COALESCE(k.intra_login,k.login) AS returner_login,COALESCE(x.intra_login,x.login) AS canceller_login FROM reservations r JOIN profiles p ON p.uid=r.uid LEFT JOIN profiles c ON c.uid=r.collected_by LEFT JOIN profiles k ON k.uid=r.returned_by LEFT JOIN profiles x ON x.uid=r.cancelled_by ORDER BY r.day DESC,r.start DESC")});
  }
  return fail('Not found',404);
  }
@@ -266,7 +270,7 @@ export default {async fetch(req,env){
  if(!me?.approved)return fail('Staff must approve your account first.',403);
  if(configured(env)&&provider==='chatgpt'&&!staff)return fail('Students must sign in through 42 Intra.',403);
  if(path==='/api/book'){
- if(demo(env)&&(!me||me.role!=='student'))return fail('Use the test student account to book.',403);
+ if(!me||me.role!=='student')return fail('Sign in as a student to book.',403);
  if(configured(env)&&provider!=='42')return fail('Sign in with 42 Intra to reserve the room.',403);
  const {day,start,end}=b;if(!validRange(day,start,end))return fail('Choose a valid 15-minute time range.');
  if(day<shift(t.day,1))return fail('Book at least one calendar day before the interview.');
@@ -333,14 +337,28 @@ const HTML=String.raw`<!doctype html>
 @media(max-width:1050px){.layout{grid-template-columns:200px minmax(0,1fr)}aside{padding:20px 12px}.main{padding:25px 20px}.bottom{grid-template-columns:1fr}.summary>div{padding:12px}.metric-icon{width:32px;height:32px}.metric strong{font-size:18px}.metric span{font-size:12px}}
 @media(max-width:700px){header{padding:0 14px;height:62px}.brand-name{font-size:12px}.brand-name small{display:none}.head-right{gap:10px}.profile strong,.profile small,.brand-line{display:none}.stafflink{font-size:12px}.layout{display:block}aside{padding:10px 14px;display:block;border-right:0;border-bottom:1px solid var(--line)}.room-mini,.nav-label,.side-foot{display:none}.nav{flex-direction:row;overflow:auto}.nav button{white-space:nowrap;padding:9px 12px;font-size:12px}.nav-icon{font-size:15px}.main{padding:19px 14px}.intro{flex-wrap:wrap;margin-bottom:18px}h1{font-size:26px}.intro p{font-size:14px}.summary{gap:7px}.summary>div{display:block;padding:10px}.metric-icon{display:none}.metric strong{font-size:17px}.metric span{font-size:11px}.calendar-head{padding:14px}.legend{padding:11px 14px;gap:10px}.calendar-scroll{max-height:480px}.calendar-grid{grid-template-columns:53px repeat(7,minmax(86px,1fr));min-width:655px}.bottom{margin-top:14px}.info{padding:16px}.auth-card{margin:25px 0;padding:23px}.formrow{grid-template-columns:1fr 1fr}.head-right .stafflink{max-width:98px}.banner{align-items:flex-start;flex-direction:column}.calendar-head h2{font-size:17px}}
 body.signed-out header,body.signed-out aside{display:none}body.signed-out .layout{display:block;min-height:100vh;min-height:100dvh}body.signed-out .main{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px}.login-square{width:min(100%,400px);padding:36px;text-align:center;border-radius:16px}.login-square .logo{font-size:38px;margin-bottom:18px}.login-square h1{font-size:25px;margin-bottom:8px}.login-square .primary,.login-square .secondary{display:block;width:100%;margin-top:12px}.login-square .primary{margin-top:26px}.login-square .muted{margin-top:19px}
+
+.useful-links{display:grid;gap:10px;margin-top:18px}.useful-link{display:flex;gap:13px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:10px;color:var(--ink)}.useful-link:hover{border-color:var(--purple)}.useful-link strong{display:block;font-size:15px}.useful-link small{display:block;color:var(--muted);font-size:13px;line-height:1.45;margin-top:4px}.app-icon{display:grid;place-items:center;min-width:42px;height:42px;border-radius:10px;color:var(--purple);background:#eeedff;font-size:23px}.external-icon{margin-left:auto;color:var(--muted)}[data-theme=dark] .app-icon{background:#373252;color:#c9c4ff}.theme-toggle{width:34px;height:34px;display:inline-grid;place-items:center;border:1px solid var(--line);border-radius:9px;font-size:21px;flex-shrink:0;background:transparent;color:var(--ink)}.theme-toggle:hover{background:#edf0f6}.login-square{position:relative}.login-theme{position:absolute;top:14px;right:14px}.activity-list{margin-top:18px}.key-state .record{padding:0}
+:root[data-theme=dark]{color-scheme:dark;background:#111521;color:#eef1f8;--ink:#eef1f8;--muted:#a7afc2;--line:#30394a;--purple:#a6a0ff;--green:#1e443b;--greenText:#a9e6c8}
+[data-theme=dark] header,[data-theme=dark] aside,[data-theme=dark] .panel,[data-theme=dark] .day-head,[data-theme=dark] .hours,[data-theme=dark] dialog,[data-theme=dark] .secondary,[data-theme=dark] .navbtn,[data-theme=dark] input,[data-theme=dark] select{background:#1a202e;color:var(--ink);border-color:var(--line)}
+[data-theme=dark] .logo{color:var(--ink)}[data-theme=dark] .room-mini{background:#222a3a}[data-theme=dark] .nav button,[data-theme=dark] .field label,[data-theme=dark] .check{color:var(--muted)}[data-theme=dark] .nav button.on,[data-theme=dark] .nav button:hover,[data-theme=dark] .theme-toggle:hover,[data-theme=dark] .navbtn:hover,[data-theme=dark] .secondary:hover{background:#30354c;color:#c3bfff}
+[data-theme=dark] .primary,[data-theme=dark] .room-icon{background:#5f55df;color:white}[data-theme=dark] .primary:hover{background:#776ce9}[data-theme=dark] .day-head.today strong,[data-theme=dark] .avatar,[data-theme=dark] .rules-trigger,[data-theme=dark] .rule-icon,[data-theme=dark] .empty-icon{background:#373252;color:#c9c4ff}
+[data-theme=dark] .daycol{background:repeating-linear-gradient(to bottom,#171d2a 0,#171d2a 19px,#2b3344 19px,#2b3344 20px)}[data-theme=dark] .daycol:nth-child(odd){background:repeating-linear-gradient(to bottom,#1b2130 0,#1b2130 19px,#2b3344 19px,#2b3344 20px)}
+[data-theme=dark] .cellblock.open{background:#20463b;color:#a3e7c7}[data-theme=dark] .cellblock.res{background:#572b3a;color:#ffd3d9}[data-theme=dark] .cellblock.own{background:#3a3464;color:#e5e1ff}[data-theme=dark] .swatch.open{background:#20463b}[data-theme=dark] .swatch.res{background:#572b3a}[data-theme=dark] .swatch.own{background:#3a3464}[data-theme=dark] .swatch.closed{background:#202738}[data-theme=dark] .selection{background:#7164ee75;color:white}[data-theme=dark] .slot-x{background:#10142180}[data-theme=dark] .slot-x:hover{background:#101421}
+[data-theme=dark] .status{background:#343d50;color:#d5ddeb}[data-theme=dark] .status.good{background:#21463d;color:#b1ecd0}[data-theme=dark] .status.wait,[data-theme=dark] .banner{background:#402f24;color:#f5cb8d;border-color:#69513a}[data-theme=dark] .status.bad,[data-theme=dark] .danger{background:#512a38;color:#ffbcc8;border-color:#733d50}
+[data-theme=dark] .rules-inline,[data-theme=dark] .room-loc{background:#242c3d}[data-theme=dark] .error{color:#ff9bab}[data-theme=dark] .calendar-scroll{scrollbar-color:#515b73 transparent}
 </style></head><body class="signed-out">
-<header><a class="brand" href="/"><div class="logo">1337</div><div class="brand-line"></div><div class="brand-name">Interview Rooms<small>Campus services</small></div></a><div class="head-right"><button class="rules-trigger" type="button" aria-label="Room rules" title="Room rules" onclick="showRules()">!</button><a class="stafflink" id="modeLink" href="/staff">Staff portal</a><div class="profile" id="profile"></div></div></header>
+<header><a class="brand" href="/"><div class="logo">1337</div><div class="brand-line"></div><div class="brand-name">Interview Rooms<small>Campus services</small></div></a><div class="head-right"><button id="theme-toggle" class="theme-toggle" type="button" onclick="toggleTheme()" aria-label="Switch color theme" title="Switch color theme">☾</button><button class="rules-trigger" type="button" aria-label="Room rules" title="Room rules" onclick="showRules()">!</button><a class="stafflink" id="modeLink" href="/staff">Staff portal</a><div class="profile" id="profile"></div></div></header>
 <div class="layout"><aside><div class="room-mini"><div class="room-icon">▦</div><strong>Interview room</strong><small>Working Space<br>Opposite C4</small></div><div><div class="nav-label">Workspace</div><nav class="nav" id="nav"></nav></div><div class="side-foot">1337 · Bocal<br>Room reservation service<br><a href="#" id="signout" onclick="signOut(event)" style="color:var(--purple)">Sign out</a></div></aside><main class="main" id="main"><div class="loader">Loading room calendar…</div></main></div>
 <dialog id="modal"><div class="dialog-body" id="modalbody"></div></dialog><div id="toast" class="toast hidden" role="status"></div>
 <script>
 const DEMO=__DEMO_MODE__;
+function applyTheme(value){document.documentElement.dataset.theme=value;document.querySelectorAll('.theme-toggle').forEach(b=>{b.textContent=value==='dark'?'☀':'☾';b.setAttribute('aria-label',value==='dark'?'Switch to light mode':'Switch to dark mode');b.title=b.getAttribute('aria-label')})}
+function toggleTheme(){const next=document.documentElement.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('room-theme',next)}catch{}applyTheme(next)}
+let initialTheme='light';try{initialTheme=localStorage.getItem('room-theme')||'light'}catch{}applyTheme(initialTheme);
+
 const $=id=>document.getElementById(id), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])), staffMode=location.pathname==='/staff';
-let session=null,week=null,calendar={slots:[],rows:[]},mine=[],staffData={rows:[],students:[],invites:[]},view=staffMode?'records':'calendar',filter='',statusFilter='all',dateFilter='';
+let session=null,week=null,calendar={slots:[],rows:[]},mine=[],staffData={rows:[]},view=staffMode?'records':'calendar',filter='',statusFilter='all',dateFilter='';
 function plus(d,n){let a=new Date(d+'T12:00:00Z');a.setUTCDate(a.getUTCDate()+n);return a.toISOString().slice(0,10)}
 function monday(d){return plus(d,-((new Date(d+'T12:00Z').getUTCDay()+6)%7))}
 function fmt(d,opts){return new Intl.DateTimeFormat('en-GB',Object.assign({timeZone:'UTC'},opts)).format(new Date(d+'T12:00:00Z'))}
@@ -356,38 +374,39 @@ function status(r){if(r.cancelled_at)return ['Cancelled','bad'];if(r.returned_at
 function badge(r){let s=status(r);return '<span class="status '+s[1]+'">'+s[0]+'</span>'}
 function modal(html){$('modalbody').innerHTML=html;$('modal').showModal()}
 function closeModal(){$('modal').close()}
-function signOut(e){e.preventDefault();if(DEMO){fetch('/api/demo-logout',{method:'POST'}).finally(()=>location.reload());return}if(staffMode){window.top.location.href='/signout-with-chatgpt?returnTo=%2Fstaff';return}fetch('/auth/42/logout',{method:'POST'}).finally(()=>location.assign('/'))}
+function signOut(e){e.preventDefault();if(DEMO){fetch('/api/demo-logout',{method:'POST'}).finally(()=>location.reload());return}fetch('/auth/42/logout',{method:'POST'}).finally(()=>location.assign('/'))}
 async function demoSignIn(role){
  if((role==='staff')!==staffMode){sessionStorage.setItem('room-test-role',role);location.assign(role==='staff'?'/staff':'/');return}
  try{await api('demo-login',{role});location.reload()}catch(e){toast(e.message,true)}
 }
 function auth(){
  document.body.classList.add('signed-out');
- const errors={not_configured:'42 Intra sign-in is not configured yet.',invalid_state:'Your sign-in session expired. Please try again.',token_failed:'42 could not complete authentication. Please try again.',identity_failed:'We could not verify your Intra account.',campus_required:'This service is reserved for verified 1337 students.',login_failed:'Sign-in could not be completed. Please try again.'};
+ const errors={not_configured:'42 Intra sign-in is not configured yet.',invalid_state:'Your sign-in session expired. Please try again.',token_failed:'42 could not complete authentication. Please try again.',identity_failed:'We could not verify your Intra account.',campus_required:'This service is reserved for verified 1337 accounts.',staff_required:'This account is not verified as 1337 staff.',login_failed:'Sign-in could not be completed. Please try again.'};
  const error=errors[new URLSearchParams(location.search).get('auth_error')];
- const actions=DEMO?'<button class="primary" onclick="demoSignIn(\'student\')">Sign in as student</button><button class="secondary" onclick="demoSignIn(\'staff\')">Sign in as staff</button>':'<a class="primary" href="/auth/42/start" target="_top">Sign in as student</a><a class="secondary" href="/signin-with-chatgpt?returnTo=%2Fstaff" target="_top">Sign in as staff</a>';
- $('main').innerHTML='<div class="login-square panel"><div class="logo">1337</div><h1>Room reservations</h1>'+actions+(error?'<p class="muted">'+esc(error)+'</p>':'')+(DEMO?'<p class="muted">Private demo · Test accounts only</p>':'')+'</div>';
+ const actions=DEMO?'<button class="primary" onclick="demoSignIn(\'student\')">Sign in as student</button><button class="secondary" onclick="demoSignIn(\'staff\')">Sign in as staff</button>':'<a class="primary" href="/auth/42/start" target="_top">Sign in as student</a><a class="secondary" href="/auth/42/start?role=staff" target="_top">Sign in as staff</a>';
+ $('main').innerHTML='<div class="login-square panel"><button class="theme-toggle login-theme" type="button" onclick="toggleTheme()" aria-label="Switch color theme" title="Switch color theme">☾</button><div class="logo">1337</div><h1>Room reservations</h1>'+actions+(error?'<p class="muted">'+esc(error)+'</p>':'')+(DEMO?'<p class="muted">Private demo · Test accounts only</p>':'')+'</div>';
+ applyTheme(document.documentElement.dataset.theme||'light');
  if(DEMO){let role=sessionStorage.getItem('room-test-role');sessionStorage.removeItem('room-test-role');if(role&&((role==='staff')===staffMode))demoSignIn(role)}
 }
 async function boot(){
  $('modeLink').textContent=staffMode?'Student portal':'Staff portal';$('modeLink').href=staffMode?'/':'/staff';
  try{session=await api('session');week=monday(session.today);await refresh();}catch(e){if(e.message.includes('Sign in'))auth();else $('main').innerHTML='<div class="auth-card panel"><h1>Unable to load</h1><p>'+esc(e.message)+'</p><button class="primary" onclick="location.reload()">Retry</button></div>'}
 }
-function menu(){let links=staffMode?[['records','≡','Reservation records'],['keys','⚿','Key handovers'],['calendar','▦','Manage availability'],['audit','◷','Activity log'],['accounts','♙','Access management']]:[['calendar','▦','Room calendar'],['upcoming','◷','My upcoming bookings'],['mine','≡','Reservation history']];$('nav').innerHTML=links.map(x=>'<button class="'+(view===x[0]?'on':'')+'" onclick="navigate(\''+x[0]+'\')"><span class="nav-icon">'+x[1]+'</span>'+x[2]+'</button>').join('');}
+function menu(){let links=staffMode?[['records','≡','Reservation records'],['calendar','▦','Manage availability']]:[['calendar','▦','Room calendar'],['upcoming','◷','My upcoming bookings'],['mine','≡','Reservation history']];$('nav').innerHTML=links.map(x=>'<button class="'+(view===x[0]?'on':'')+'" onclick="navigate(\''+x[0]+'\')"><span class="nav-icon">'+x[1]+'</span>'+x[2]+'</button>').join('')+(staffMode?'':'<button type="button" onclick="showUsefulLinks()"><span class="nav-icon">↗</span>Other useful links</button>');}
+function showUsefulLinks(){
+ const items=[['✓','Attendo','Track attendance, campus meals and student updates.','https://attendo.1337.ma/'],['♙','Supervisor','Access the campus supervision portal.','https://supervisor.1337.ma/'],['🚌','Tobis','Reserve your seat on the campus bus.','https://tobis.1337.ma/']];
+ modal('<div class="dialog-title"><h2>Other useful links</h2><button aria-label="Close" onclick="closeModal()">×</button></div><div class="useful-links">'+items.map(([icon,title,desc,url])=>'<a class="useful-link" href="'+url+'" target="_blank" rel="noopener noreferrer"><span class="app-icon" aria-hidden="true">'+icon+'</span><span><strong>'+title+'</strong><small>'+desc+'</small></span><span class="external-icon" aria-hidden="true">↗</span></a>').join('')+'</div>');
+}
 async function refresh(){
  session=await api('session');let me=session.me; document.body.classList.remove('signed-out');
  if(me){$('profile').innerHTML='<div class="avatar">'+esc(me.login.slice(0,1).toUpperCase())+'</div><div><strong>'+esc(me.login)+'</strong><small>'+esc(me.role==='staff'?'Bocal staff':'Student')+'</small></div>'}
  else $('profile').innerHTML='<div class="avatar">?</div>';
- if(staffMode&&me?.role!=='staff'){
- menu();if(me){$('main').innerHTML='<div class="auth-card panel"><h1>Staff access only</h1><p>Your current account is not authorized as Bocal staff.</p><a class="primary" href="/">Go to student portal</a><a class="secondary" href="/signout-with-chatgpt?returnTo=%2Fstaff" target="_top">Switch account</a></div>';return}
- register(true);return
- }
+ if(staffMode&&me?.role!=='staff'){auth();return}
  if(staffMode&&me?.role==='staff'){staffData=await api('staff')}
  calendar=await api('calendar?from='+week);mine=(await api('mine')).rows;
  render()
 }
 function navigate(v){view=v;filter='';statusFilter='all';dateFilter='';render()}
-function register(isStaff){$('main').innerHTML='<div class="auth-card panel"><div class="room-icon">'+(isStaff?'♙':'▦')+'</div><h1>'+(isStaff?'Bocal staff access':'Create your student profile')+'</h1><p>'+(isStaff?(session.bootstrap?'Set up the initial administrator while this site is private.':'Sign in with an email previously invited by Bocal.'):'Enter your Intra login. Bocal will verify and approve your account before you can book.')+'</p><form id="regform"><div class="field"><label for="login">Intra login</label><input id="login" required autocomplete="username" placeholder="e.g. acharik" maxlength="20" pattern="[a-zA-Z][a-zA-Z0-9_-]{1,19}"></div><div class="field"><label>Authenticated account</label><p>'+esc(session.email)+'</p></div><button class="primary" type="submit">'+(isStaff?'Activate staff access':'Request student access')+'</button><div class="error" id="regerr"></div></form></div>'; $('regform').onsubmit=async e=>{e.preventDefault();let btn=e.target.querySelector('button');btn.disabled=true;try{await api('register',{login:$('login').value,staff:isStaff});await refresh();toast(isStaff?'Staff access activated.':'Access request sent to Bocal.')}catch(err){$('regerr').textContent=err.message;$('regerr').style.display='block';btn.disabled=false}}}
 function rules(){return '<div class="rules-list"><div class="rule"><span class="rule-icon">01</span><div><strong>Reserve in advance</strong><p>Book at least one calendar day in advance. The room is reserved on a first-come, first-served basis.</p></div></div><div class="rule"><span class="rule-icon">02</span><div><strong>Notify Bocal the day before</strong><p>Open My upcoming bookings and select “Notify Bocal” on the day before your interview. This records your notice for staff.</p></div></div><div class="rule"><span class="rule-icon">03</span><div><strong>Collect the key 30 minutes before</strong><p>Visit the Bocal with your booking and collect the key. Staff record the actual handover time.</p></div></div><div class="rule"><span class="rule-icon">04</span><div><strong>Return the key immediately afterward</strong><p>Return the key to Bocal as soon as your interview finishes. Staff record the return.</p></div></div></div>'}
 function showRules(){modal('<div class="dialog-title"><h2>Interview room rules</h2><button aria-label="Close rules" onclick="closeModal()">×</button></div>'+rules()+'<div class="dialog-actions"><button class="primary" onclick="closeModal()">Got it</button></div>')}
 function intro(title,subtitle,action){return (DEMO?'<div class="banner"><span><strong>Private test mode</strong> · Signed in as '+esc(session?.me?.login||'test account')+' · No real reservations.</span><a class="secondary" href="'+(staffMode?'/':'/staff')+'">Switch test account</a></div>':'')+'<div class="intro"><div><div class="eyebrow">'+(staffMode?'Bocal staff portal':'1337 · Campus services')+'</div><h1>'+title+'</h1><p>'+subtitle+'</p></div>'+(action||'')+'</div>'}
@@ -396,12 +415,9 @@ function render(){menu();if(staffMode&&session.me?.role!=='staff')return;
  if(view==='rules'){$('main').innerHTML=intro('Room rules','Everything you need to know before your interview.')+'<div class="panel info">'+rules()+'<div class="room-loc">⌖ <div><strong>Interview Room · Working Space</strong>Opposite C4 · Collect and return the key at Bocal.</div></div></div>';return}
  if(view==='mine'||view==='upcoming'){renderMine(view==='upcoming');return}
  if(view==='records'){renderRecords();return}
- if(view==='keys'){renderKeys();return}
- if(view==='audit'){renderAudit();return}
- if(view==='accounts'){renderAccounts();return}
  renderCalendar()
 }
-function canBook(){return !!session.me?.approved}
+function canBook(){return session.me?.role==='student'&&!!session.me?.approved}
 function renderCalendar(){
  const action=staffMode?'<button class="primary" onclick="openDialog(\'open\')">+ Open slots</button>' : '';
  let html=intro(staffMode?'Manage slots':'Interview room calendar',staffMode?'Open availability, manage bookings and keep the room running smoothly.':'Book an available time for your next interview at the Working Space.',action);
@@ -466,38 +482,21 @@ function renderMine(upcomingOnly=false){let rows=upcomingOnly?mine.filter(r=>!r.
 function confirmCancel(id){modal('<div class="dialog-title"><h2>Cancel reservation?</h2><button onclick="closeModal()">×</button></div><p>This releases the time for another student. Your cancellation remains in staff records.</p><div class="dialog-actions"><button class="secondary" onclick="closeModal()">Keep reservation</button><button class="danger" onclick="closeModal();perform(\'cancel\',\''+id+'\')">Cancel reservation</button></div>')}
 async function perform(path,id){try{await api(path,{id});await refresh();toast(path==='notify'?'Bocal has been notified.':path==='cancel'?'Reservation cancelled.':path==='collect'?'Key collection recorded.':'Key return recorded.')}catch(e){toast(e.message,true)}}
 function renderRecords(){
- $('main').innerHTML=intro('Reservation records','Complete Bocal-only records of all bookings, notifications, key handovers and cancellations.')+'<section class="panel records-panel"><h2>All reservations</h2><div class="filter-row"><input id="search" placeholder="Search by Intra login or date" value="'+esc(filter)+'"><select id="statusfilter" style="width:auto"><option value="all">All statuses</option><option value="active">Active</option><option value="notified">Notified Bocal</option><option value="notice">Awaiting notice</option><option value="collected">Key collected</option><option value="overdue">Key overdue</option><option value="returned">Key returned</option><option value="cancelled">Cancelled</option></select><input type="date" id="datefilter" aria-label="Filter by interview date" style="flex:0 1 155px;min-width:145px" value="'+esc(dateFilter)+'"><button class="secondary" onclick="exportCSV()">Export CSV</button></div><div id="rows"></div></section>';
+ $('main').innerHTML=intro('Reservation records','Complete Bocal-only records of all bookings, notifications, key handovers and cancellations.')+keyState()+'<section class="panel records-panel"><h2>All reservations</h2><div class="filter-row"><input id="search" placeholder="Search by Intra login or date" value="'+esc(filter)+'"><select id="statusfilter" style="width:auto"><option value="all">All statuses</option><option value="active">Active</option><option value="notified">Notified Bocal</option><option value="notice">Awaiting notice</option><option value="collected">Key collected</option><option value="overdue">Key overdue</option><option value="returned">Key returned</option><option value="cancelled">Cancelled</option></select><input type="date" id="datefilter" aria-label="Filter by interview date" style="flex:0 1 155px;min-width:145px" value="'+esc(dateFilter)+'"><button class="secondary" onclick="exportCSV()">Export CSV</button></div><div id="rows"></div></section>';
  $('search').oninput=e=>{filter=e.target.value;tableRows()};$('statusfilter').value=statusFilter;$('statusfilter').onchange=e=>{statusFilter=e.target.value;tableRows()};$('datefilter').onchange=e=>{dateFilter=e.target.value;tableRows()};tableRows();
 }
 function filtered(){let f=filter.toLowerCase();return staffData.rows.filter(r=>(r.login.toLowerCase().includes(f)||r.day.includes(f))&&(!dateFilter||r.day===dateFilter)&&(statusFilter==='all'||(statusFilter==='cancelled'&&r.cancelled_at)||(statusFilter==='overdue'&&isOverdue(r))||(statusFilter==='notified'&&r.notified_at&&!r.cancelled_at)||(statusFilter==='notice'&&!r.notified_at&&!r.cancelled_at)||(statusFilter==='returned'&&r.returned_at)||(statusFilter==='collected'&&r.collected_at&&!r.returned_at)||(statusFilter==='active'&&!r.cancelled_at&&!r.returned_at)))}
-function tableRows(){let rows=filtered();$('rows').innerHTML=rows.length?'<div class="table-wrap"><table class="records-table"><thead><tr><th>Student</th><th>Interview</th><th>Status</th><th>Booked / notified</th><th>Key collection / return</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.login)+'</strong><small>'+esc(r.email)+'</small></td><td>'+esc(r.day)+'<small>'+clock(r.start)+'–'+clock(r.end)+' · '+(r.end-r.start)+' min</small></td><td>'+badge(r)+(r.cancelled_at?'<small>'+stamp(r.cancelled_at)+'</small>':'')+'</td><td>'+stamp(r.created_at)+'<small>Notice: '+stamp(r.notified_at)+'</small></td><td>'+stamp(r.collected_at)+(r.collector_login?'<small>By '+esc(r.collector_login)+'</small>':'')+'<small>Return: '+stamp(r.returned_at)+(r.returner_login?' · '+esc(r.returner_login):'')+'</small></td><td><div class="action-row">'+(!r.cancelled_at&&!r.collected_at?'<button class="secondary" '+(r.notified_at&&r.day===session.today&&session.minute>=Math.max(0,r.start-30)&&session.minute<r.end?'':'disabled')+' onclick="perform(\'collect\',\''+r.id+'\')">Collect key</button>':'')+(r.collected_at&&!r.returned_at?'<button class="primary" onclick="perform(\'return\',\''+r.id+'\')">Return key</button>':'')+cancelButton(r)+'</div></td></tr>').join('')+'</tbody></table></div>':empty('No matching reservations','Records appear whenever students reserve the room.')}
+function tableRows(){let rows=filtered(),outstanding=staffData.rows.some(r=>r.collected_at&&!r.returned_at&&!r.cancelled_at);$('rows').innerHTML=rows.length?'<div class="table-wrap"><table class="records-table"><thead><tr><th>Student</th><th>Interview</th><th>Status</th><th>Booked / notified</th><th>Key collection / return</th><th>Actions</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><strong>'+esc(r.login)+'</strong><small>'+esc(r.email)+'</small></td><td>'+esc(r.day)+'<small>'+clock(r.start)+'–'+clock(r.end)+' · '+(r.end-r.start)+' min</small></td><td>'+badge(r)+(r.cancelled_at?'<small>'+stamp(r.cancelled_at)+'</small>':'')+'</td><td>'+stamp(r.created_at)+'<small>Notice: '+stamp(r.notified_at)+'</small></td><td>'+stamp(r.collected_at)+(r.collector_login?'<small>By '+esc(r.collector_login)+'</small>':'')+'<small>Return: '+stamp(r.returned_at)+(r.returner_login?' · '+esc(r.returner_login):'')+'</small></td><td><div class="action-row">'+(!r.cancelled_at&&!r.collected_at?'<button class="secondary" '+(!outstanding&&r.notified_at&&r.day===session.today&&session.minute>=Math.max(0,r.start-30)&&session.minute<r.end?'':'disabled')+' onclick="perform(\'collect\',\''+r.id+'\')">Collect key</button>':'')+(r.collected_at&&!r.returned_at?'<button class="primary" onclick="perform(\'return\',\''+r.id+'\')">Return key</button>':'')+cancelButton(r)+'<button class="secondary" onclick="recordActivity(\''+esc(r.id)+'\')">Activity</button></div></td></tr>').join('')+'</tbody></table></div>':empty('No matching reservations','Records appear whenever students reserve the room.')}
 function exportCSV(){const csv=val=>'"'+String(val??'').replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"';let data=[['login','email','date','start','end','booked_at','notified_at','collected_at','collected_by','returned_at','returned_by','cancelled_at','cancelled_by'],...filtered().map(r=>[r.login,r.email,r.day,clock(r.start),clock(r.end),r.created_at,r.notified_at,r.collected_at,r.collector_login,r.returned_at,r.returner_login,r.cancelled_at,r.canceller_login])].map(r=>r.map(csv).join(',')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));a.download='1337-interview-room-records.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-function renderKeys(){
+function keyState(){
  const outstanding=staffData.rows.find(r=>r.collected_at&&!r.returned_at&&!r.cancelled_at);
- const today=staffData.rows.filter(r=>r.day===session.today&&!r.cancelled_at&&!r.collected_at&&r.end>session.minute).sort((a,b)=>a.start-b.start);
- const future=staffData.rows.filter(r=>r.day>session.today&&r.notified_at&&!r.cancelled_at&&!r.collected_at).sort((a,b)=>a.day.localeCompare(b.day)||a.start-b.start);
- let key=outstanding?'<div class="panel info"><div class="record"><div><span class="status '+(isOverdue(outstanding)?'bad':'wait')+'">'+(isOverdue(outstanding)?'Key overdue':'Key checked out')+'</span><strong style="margin-top:8px">'+esc(outstanding.login)+'</strong><small>Interview: '+esc(outstanding.day)+' · '+clock(outstanding.start)+'–'+clock(outstanding.end)+'</small><small>Collected '+stamp(outstanding.collected_at)+(outstanding.collector_login?' by '+esc(outstanding.collector_login):'')+'</small></div><button class="primary" onclick="perform(\'return\',\''+esc(outstanding.id)+'\')">Record key return</button></div></div>':'<div class="panel info"><div class="record"><div><span class="status good">Key available</span><strong style="margin-top:8px">At Bocal</strong><small>No outstanding key handover.</small></div></div></div>';
- const list=rows=>rows.length?rows.map(r=>{
- const ready=r.notified_at&&r.day===session.today&&session.minute>=Math.max(0,r.start-30)&&session.minute<r.end&&!outstanding;
- return '<div class="record"><div><strong>'+esc(r.login)+' · '+esc(r.day)+' · '+clock(r.start)+'–'+clock(r.end)+'</strong><small>Collection opens at '+clock(Math.max(0,r.start-30))+' · '+(r.notified_at?'Bocal notified '+stamp(r.notified_at):'Awaiting Bocal notification')+'</small></div><div class="action-row"><span class="status '+(ready?'good':'wait')+'">'+(ready?'Ready for collection':r.notified_at?'Scheduled':'Notice missing')+'</span><button class="secondary" '+(ready?'':'disabled')+' onclick="perform(\'collect\',\''+esc(r.id)+'\')">Record collection</button></div></div>'
- }).join(''):empty('No handovers scheduled','Upcoming interviews will appear here.');
- $('main').innerHTML=intro('Key handovers','Track the room key and record actual collection and return times.')+key+'<section class="panel records-panel subsection"><h2>Today’s handovers</h2>'+list(today)+'</section><section class="panel records-panel"><h2>Upcoming notified bookings</h2>'+list(future)+'</section>';
+ return '<section class="panel records-panel key-state"><div class="record"><div><span class="status '+(outstanding?(isOverdue(outstanding)?'bad':'wait'):'good')+'">'+(outstanding?(isOverdue(outstanding)?'Key overdue':'Key checked out'):'Key available')+'</span><strong style="margin-top:8px">'+(outstanding?esc(outstanding.login):'At Bocal')+'</strong><small>'+(outstanding?'Interview: '+esc(outstanding.day)+' · '+clock(outstanding.start)+'–'+clock(outstanding.end)+' · Collected '+stamp(outstanding.collected_at):'No outstanding key handover.')+'</small></div>'+(outstanding?'<button class="primary" onclick="perform(\'return\',\''+esc(outstanding.id)+'\')">Record key return</button>':'')+'</div></section>';
 }
-function renderAudit(){
- const events=[];
- for(const r of staffData.rows){
-  const add=(at,action,actor)=>{if(at)events.push({at,action,actor,login:r.login,day:r.day,start:r.start,end:r.end})};
-  add(r.created_at,'Reservation created',r.login);
-  add(r.notified_at,'Bocal notified',r.login);
-  add(r.collected_at,'Key collected',r.collector_login||'Staff (not recorded)');
-  add(r.returned_at,'Key returned',r.returner_login||'Staff (not recorded)');
-  add(r.cancelled_at,'Reservation cancelled',r.canceller_login||'Not recorded');
- }
- events.sort((a,b)=>b.at.localeCompare(a.at));
- $('main').innerHTML=intro('Activity log','Chronological history of reservation and key-handling events.')+'<section class="panel records-panel">'+(events.length?'<div class="table-wrap"><table class="records-table"><thead><tr><th>Time</th><th>Activity</th><th>Student</th><th>Interview</th><th>Recorded by</th></tr></thead><tbody>'+events.map(e=>'<tr><td>'+stamp(e.at)+'</td><td><strong>'+esc(e.action)+'</strong></td><td>'+esc(e.login)+'</td><td>'+esc(e.day)+'<small>'+clock(e.start)+'–'+clock(e.end)+'</small></td><td>'+esc(e.actor)+'</td></tr>').join('')+'</tbody></table></div>':empty('No activity yet','Reservation events will appear as students book and staff record handovers.'))+'</section>';
+function recordActivity(id){
+ const r=staffData.rows.find(x=>x.id===id);if(!r)return;
+ const events=[[r.created_at,'Reservation created',r.login],[r.notified_at,'Bocal notified',r.login],[r.collected_at,'Key collected',r.collector_login||'Staff (not recorded)'],[r.returned_at,'Key returned',r.returner_login||'Staff (not recorded)'],[r.cancelled_at,'Reservation cancelled',r.canceller_login||'Not recorded']].filter(e=>e[0]).sort((a,b)=>a[0].localeCompare(b[0]));
+ modal('<div class="dialog-title"><h2>Reservation activity</h2><button aria-label="Close" onclick="closeModal()">×</button></div><p>'+esc(r.login)+' · '+esc(r.day)+' · '+clock(r.start)+'–'+clock(r.end)+'</p><div class="activity-list">'+events.map(e=>'<div class="record"><div><strong>'+esc(e[1])+'</strong><small>'+stamp(e[0])+' · '+esc(e[2])+'</small></div></div>').join('')+'</div>');
 }
-function renderAccounts(){let students=staffData.students; $('main').innerHTML=intro('Access management','Review verified student accounts and invite Bocal staff.')+'<section class="panel records-panel"><h2>Student and staff accounts</h2>'+students.map(s=>'<div class="record"><div><strong>'+esc(s.login)+'</strong><small>'+esc(s.email)+'</small></div><div class="action-row"><span class="status '+(s.approved?'good':'wait')+'">'+(s.role==='staff'?'Staff':s.approved?'Approved':'Pending review')+'</span>'+(!s.approved?'<button class="primary" onclick="approve(\''+esc(s.uid)+'\')">Approve student</button>':'')+'</div></div>').join('')+'</section><section class="panel records-panel"><h2>Invite staff</h2><p class="muted" style="margin-top:8px">Enter the email they use to sign in. This authorizes full staff access; it does not send an email or change Site sharing.</p><form id="inviteform" class="filter-row"><input id="inviteemail" type="email" placeholder="staff@example.com" required><button class="primary">Authorize email</button></form>'+staffData.invites.map(i=>'<div class="record"><strong>'+esc(i.email)+'</strong><span class="status">Authorized</span></div>').join('')+'</section>'; $('inviteform').onsubmit=async e=>{e.preventDefault();try{await api('invite',{email:$('inviteemail').value});await refresh();toast('Staff email authorized.')}catch(err){toast(err.message,true)}}}
-async function approve(uid){try{await api('approve',{uid});await refresh();toast('Student approved.')}catch(e){toast(e.message,true)}}
 boot();
-setInterval(()=>{if(!$('modal').open&&session&&(view==='calendar'&&$('scroll')||staffMode&&view==='keys'))refresh().catch(()=>{})},60000);
+setInterval(()=>{if(!$('modal').open&&session&&(view==='calendar'&&$('scroll')||staffMode&&view==='records'))refresh().catch(()=>{})},60000);
 </script></body></html>`;

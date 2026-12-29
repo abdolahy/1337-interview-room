@@ -29,6 +29,19 @@ assert.equal((await request('/api/book',student,{day,start:600,end:645,agree:tru
 assert.equal((await request('/api/book',student,{day:ses.today,start:600,end:645,agree:true})).status,400);
 assert.equal((await request('/api/book',owner,{day,start:645,end:660,agree:true})).status,403);
 user={...user,id:43,login:'external',campus:[{name:'Paris',country:'France'}]};assert.equal((await request('/auth/42/callback?code=mock&state='+state,{cookie})).headers.get('location'),'/?auth_error=campus_required');
+// A verified 1337 staff member requires no invitation or approval.
+const staffStart=await request('/auth/42/start?role=staff'),staffState=new URL(staffStart.headers.get('location')).searchParams.get('state');
+const staffStateCookie=staffStart.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
+user={id:44,login:'bocalstaff',email:'staff42@example.invalid',kind:'admin','staff?':true,'active?':true,campus:[{name:'1337 Benguerir',country:'Morocco'}]};
+const staffDone=await request('/auth/42/callback?code=mock&state='+staffState,{cookie:staffStateCookie});assert.equal(staffDone.headers.get('location'),'/staff');
+const staffToken=staffDone.headers.getSetCookie().find(c=>c.startsWith('__Host-reservation42=')).split(';')[0];
+const verifiedStaff={cookie:staffToken,'x-room-portal':'staff'};
+const verifiedSession=await(await request('/api/session',verifiedStaff)).json();assert.equal(verifiedSession.me.role,'staff');assert.equal(verifiedSession.me.approved,1);
+assert.equal((await request('/api/staff',verifiedStaff)).status,200);
+assert.equal((await request('/api/book',verifiedStaff,{day,start:645,end:660,agree:true})).status,403);
+assert.equal((await request('/api/staff',{cookie:valid,'x-room-portal':'staff'})).status,401);
+user={...user,'staff?':false,kind:'student'};assert.equal((await request('/auth/42/callback?code=mock&state='+staffState,{cookie:staffStateCookie})).headers.get('location'),'/?auth_error=staff_required');
+user={...user,'staff?':true,kind:'admin',campus:[{name:'Paris',country:'France'}]};assert.equal((await request('/auth/42/callback?code=mock&state='+staffState,{cookie:staffStateCookie})).headers.get('location'),'/?auth_error=campus_required');
 globalThis.fetch=realFetch;
 const out=await worker.fetch(new Request(base+'/auth/42/logout',{method:'POST',headers:{origin:base,cookie:valid}}),env);assert.equal(out.status,204);assert.equal((await request('/api/session',student)).status,401);
 console.log('Passed: OAuth state validation, identity mapping, 1337 campus verification, automatic booking, duplicate student/staff login isolation, logout, and unauthorized staff blocking.');

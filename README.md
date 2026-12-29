@@ -16,7 +16,7 @@ npm start
 Open http://localhost:3000. The server binds only to the loopback interface and is intended for local review, not deployment.
 
 - **Student:** click “Sign in as teststudent”. Drag through green availability to select a range and confirm.
-- **Staff:** open http://localhost:3000/staff and click “Sign in as teststaff”. Review reservation records first; use separate tabs for key handovers, opening or closing availability, chronological activity, and account access.
+- **Staff:** open http://localhost:3000/staff and click “Sign in as staff”. Review consolidated reservation records, including key handovers and per-booking activity, and use Manage availability to open or close slots.
 
 The first local startup adds a fictional sample reservation and open availability for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. The × controls cancel your own future reservation or, in the staff portal, close open time and cancel eligible bookings. Use the ! button for room rules and the My upcoming bookings tab for future reservations. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
 
@@ -38,7 +38,9 @@ The first local startup adds a fictional sample reservation and open availabilit
 
 ## Production status
 
-This is a prototype for review, not an official 1337 campus deployment. The 42 OAuth integration is present as code but deliberately disabled in this local demo. Live OAuth must be verified end-to-end, including the registered callback, real student eligibility and token rotation, before campus rollout. The local demo has no real student accounts, deployment credentials, host project IDs, or real reservation records. Staff must receive institutional approval and verified role assignments before use with real student data.
+This is a prototype for review, not an official 1337 campus deployment. The 42 OAuth integration is present as code but deliberately disabled in this local demo. Live OAuth must be verified end-to-end, including the registered callback, real student eligibility and token rotation, before campus rollout. The local demo has no real student accounts, deployment credentials, host project IDs, or real reservation records. Production sign-in automatically recognizes staff through the verified 42 staff flag and 1337 campus membership; no manual invitations are needed. Institutional approval and live role checks are still required before rollout.
 
 ### Discord alternative (review only)
 See [discord-app/README.md](discord-app/README.md) for the optional signed interaction endpoint, guild command registration and encrypted DM reminder job. It shares the same availability and bookings; it does not read Discord messages, the Intra directory, or other students' records. Disabled by default, and no real Discord app has been installed. Testing uses synthetic events.
+
+Students have light/dark mode and an Other useful links dialog with Attendo, Supervisor and Tobis. Theme preferences are stored locally in the browser. Links open in a new tab.
