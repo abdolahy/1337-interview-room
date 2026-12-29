@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { freeRanges } from '../web/availability.js';
+import { firstFreeTime, freeRanges } from '../web/availability.js';
 import { html } from '../web/html.js';
 import { bookingsInWeek, filterRecords, findStudentBookings, nearestBooking, toCsv } from '../web/records-data.js';
 
@@ -128,4 +128,12 @@ describe('staff records', () => {
     assert.match(csv, /"'=SUM\(1\)"/);
     assert.match(csv, /"say ""hi"""/);
   });
+});
+
+test('the booking form offers the first free time that is long enough', () => {
+  const nine = 9 * 60;
+  assert.deepEqual(firstFreeTime([], nine, 45), { start: 540, end: 585 });
+  const taken = [{ start: 600, end: 660 }, { start: 540, end: 570 }];
+  assert.deepEqual(firstFreeTime(taken, nine, 45), { start: 660, end: 705 });
+  assert.deepEqual(firstFreeTime([{ start: 0, end: 1440 }], nine, 45), { start: 540, end: 585 });
 });

@@ -1,6 +1,6 @@
 // The staff page: filters and the table of who booked and when.
 
-import { emptyState, pageIntro, statusBadge } from './components.js';
+import { emptyState, pageIntro } from './components.js';
 import { byId, setContent } from './dom.js';
 import { formatDay, formatRange } from './format.js';
 import { html } from './html.js';
@@ -22,11 +22,11 @@ export function renderRecords(main, state) {
     <section class="records-panel">
       <div class="filter-row">
         <input data-filter="text" aria-label="Search by login or date" placeholder="Login or date" value="${text}">
-        <select data-filter="status" aria-label="Filter by status" style="width:auto">
+        <select data-filter="status" aria-label="Filter by status">
           ${Object.entries(STATUS_OPTIONS).map(([value, label]) => html`
             <option value="${value}" ${value === status && 'selected'}>${label}</option>`)}
         </select>
-        <input type="date" data-filter="day" aria-label="Filter by interview date" style="flex:0 1 155px;min-width:145px" value="${day}">
+        <input type="date" data-filter="day" aria-label="Filter by interview date" value="${day}">
         <button type="button" class="secondary" data-action="export-csv">Download CSV</button>
       </div>
       <div class="table-wrap" id="record-rows"></div>
@@ -49,7 +49,7 @@ const recordsTable = rows => html`
       <tr>
         <td><strong>${row.login}</strong></td>
         <td>${formatDay(row.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</td>
-        <td>${formatRange(row)} ${row.cancelled_at && statusBadge('Cancelled', 'bad')}</td>
+        <td>${formatRange(row)}${row.cancelled_at && html`<span class="cancelled">Cancelled</span>`}</td>
       </tr>`)}
     </tbody>
   </table>`;

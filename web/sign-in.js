@@ -33,7 +33,7 @@ export function showSignIn() {
   document.body.classList.add('signed-out');
   byId('main').innerHTML = html`
     <button type="button" class="theme-toggle login-theme" data-action="toggle-theme"></button>
-    <div class="login-card">
+    <div class="entry-card">
       <div class="logo"><b>1337</b></div>
       <h1>Interview room</h1>
       <p>${ROOM_LOCATION} Sign in to see when it is free.</p>

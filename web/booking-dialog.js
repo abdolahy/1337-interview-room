@@ -1,5 +1,6 @@
 import { DAY_MINUTES, MAX_DAYS_AHEAD, SLOT_MINUTES } from '../shared/rules.js';
 import { shiftDay } from '../shared/time.js';
+import { firstFreeTime } from './availability.js';
 import { openDialog } from './dialog.js';
 import { byId } from './dom.js';
 import { formatClock } from './format.js';
@@ -11,20 +12,21 @@ const DEFAULT_START = 9 * 60;
 const DEFAULT_DURATION = 45;
 
 /**
- * Opens the booking form, for tomorrow unless a `range` is given. `onSubmit`
- * receives the booking and may throw; the error is then shown in the form.
+ * Opens the booking form. Without a `range` it offers the first free time tomorrow
+ * between the known `bookings`. `onSubmit` receives the booking and may throw; the
+ * error is then shown in the form.
  */
-export function openBookingDialog({ today, range, onSubmit }) {
+export function openBookingDialog({ today, bookings, range, onSubmit }) {
   const tomorrow = shiftDay(today, 1);
   const { day, start, end } = range ?? {
     day: tomorrow,
-    start: DEFAULT_START,
-    end: DEFAULT_START + DEFAULT_DURATION
+    ...firstFreeTime(bookings.filter(booking => booking.day === tomorrow), DEFAULT_START, DEFAULT_DURATION)
   };
   openDialog('Book the room', bookingForm({ firstDay: tomorrow, lastDay: shiftDay(today, MAX_DAYS_AHEAD), day, start, end }));
 
   const form = byId('booking-form');
   keepDuration(form.elements.start, form.elements.end);
+  form.addEventListener('input', () => { byId('booking-error').textContent = ''; });
   form.addEventListener('submit', event => {
     event.preventDefault();
     submitBooking(form, onSubmit);
@@ -47,7 +49,7 @@ const bookingForm = ({ firstDay, lastDay, day, start, end }) => html`
         <select id="end">${timeOptions(SLOT_MINUTES, DAY_MINUTES, end)}</select>
       </div>
     </div>
-    <p id="duration" class="muted" role="status"></p>
+    <p id="duration" role="status"></p>
     <div class="check">
       <input type="checkbox" id="agree" required>
       <label for="agree">I have read the room rules</label>
@@ -102,9 +104,7 @@ async function submitBooking(form, onSubmit) {
       agree: agree.checked
     });
   } catch (error) {
-    const message = byId('booking-error');
-    message.textContent = error.message;
-    message.style.display = 'block';
+    byId('booking-error').textContent = error.message;
     submitButton.disabled = false;
   }
 }
