@@ -2,7 +2,7 @@ import { IS_STAFF_PORTAL } from './config.js';
 
 const PORTAL_HEADER = { 'X-Room-Portal': IS_STAFF_PORTAL ? 'staff' : 'student' };
 
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(message, status) {
     super(message);
     this.name = 'ApiError';

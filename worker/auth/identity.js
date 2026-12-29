@@ -2,7 +2,7 @@ import { isDemo, isIntraConfigured } from '../config.js';
 import { findSessionProfile } from './session.js';
 
 /** Identity set by the hosting platform's own sign-in gate, never by the browser. */
-export const platformUser = req => ({
+const platformUser = req => ({
   id: req.headers.get('oai-authenticated-user-id'),
   email: (req.headers.get('oai-authenticated-user-email') || '').toLowerCase()
 });
