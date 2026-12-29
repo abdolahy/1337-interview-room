@@ -71,7 +71,7 @@ export function scrollToBooking({ day, start }) {
 
 const studentButtons = html`
   <div class="calendar-actions">
-    <button type="button" class="secondary" data-action="reserve">Reserve the room</button>
+    <button type="button" class="primary" data-action="reserve">Reserve the room</button>
     ${DISCORD_APP_ID && html`
       <button type="button" class="secondary" data-action="show-discord">${icon('chat')}Add to Discord</button>`}
   </div>`;

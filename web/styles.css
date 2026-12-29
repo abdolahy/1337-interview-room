@@ -1,24 +1,42 @@
 /* ---------- Tokens ---------- */
 
-/* Sizes and colours follow the 42 Intra, so the site feels familiar to students. */
-:root {
-  --page: #fafafa;
+/*
+ * The site takes its colours and shapes from the 1337 alumni site. Only the calendar follows
+ * the 42 Intra: it is a white card in both themes, so it takes the light values again.
+ */
+:root,
+.calendar-panel {
+  color-scheme: light;
+  --page: #f5f6fc;
+  --glow: #818cf833;
   --surface: #fff;
-  --text: #2c2c34;
-  --muted: #666b78;
-  --line: #ddd;
-  --line-soft: #eee;
-  --hover: #f5f5f5;
-  --stripe: #f9f9f9;
-  --input-line: #ccc;
+  --raised: #fff;
+  --text: #0f172a;
+  --muted: #5b6478;
+  --line: #dfe3ee;
+  --line-soft: #eceff6;
+  --hover: #eef2ff;
+  --stripe: #f8f9fd;
+  --input: #fff;
+  --input-line: #cbd2e1;
 
-  --accent: #00babc;
-  --accent-hover: #008889;
-  --accent-text: #007e80;
-  --accent-line: #00babcb3;
-  --calendar: #02c4c7;
+  --accent: #4f46e5;
+  --accent-text: #4338ca;
+  --gradient: linear-gradient(135deg, #4f46e5 0%, #9333ea 60%, #c026d3 100%);
+  --tile: linear-gradient(135deg, #6366f1, #60a5fa);
+  --primary: linear-gradient(135deg, #5558e8, #7c4fe8);
+
+  --bad: #e58a94;
+  --bad-soft: #fdecee;
+  --bad-badge: #b8404c;
+  --bad-text: #b8404c;
+  --notice-soft: #fdf5e0;
+  --notice-line: #f5bc39;
+  --notice-text: #7c5512;
 
   /* Calendar: closed time, and the two kinds of booking. */
+  --calendar: #02c4c7;
+  --calendar-hover: #008889;
   --closed: #f8f8f8;
   --own: #c9e9e8;
   --own-line: #02c4c7;
@@ -30,57 +48,40 @@
   --nav-button: #ebebeb;
   --nav-button-text: #79797d;
 
-  --good: #00babc;
-  --bad: #ed8179;
-  --bad-badge: #c4505c;
-  --neutral: #8a8d96;
-  --neutral-badge: #5b5b60;
-  --bad-text: #b8404c;
-  --notice-soft: #fdf5e0;
-  --notice-line: #f5bc39;
-  --notice-text: #7c5512;
-
-  --side: #292d39;
-  --side-text: #8f97aa;
-  --side-width: 80px;
-  --header-height: 60px;
+  --radius: 16px;
+  --header-height: 80px;
 }
 
 :root[data-theme=dark] {
   color-scheme: dark;
-  --page: #191b22;
-  --surface: #21242d;
-  --text: #e4e6ec;
-  --muted: #a2a8b6;
-  --line: #3a3f4c;
-  --line-soft: #2d313c;
-  --hover: #2d313c;
-  --stripe: #262a34;
-  --input-line: #4b5160;
+  --page: #050a18;
+  --glow: #4f46e540;
+  --surface: #0a1224;
+  --raised: #101a31;
+  --text: #f1f4fb;
+  --muted: #98a2b8;
+  --line: #ffffff1f;
+  --line-soft: #ffffff12;
+  --hover: #ffffff12;
+  --stripe: #ffffff08;
+  --input: #ffffff0f;
+  --input-line: #ffffff2e;
 
-  --accent-text: #45d0d2;
-  --closed: #1b1d24;
-  --own: #0f4a4c;
-  --own-text: #b9f1f1;
-  --reserved: #4d2b2c;
-  --reserved-text: #ffc9c4;
-  --selection: #1f5a66;
-  --nav-button: #323743;
-  --nav-button-text: #c3c8d4;
-
+  --accent: #818cf8;
+  --accent-text: #a5b4fc;
+  --gradient: linear-gradient(135deg, #818cf8 0%, #c084fc 40%, #f0abfc 100%);
+  --bad: #b8606b;
+  --bad-soft: #3a1a26;
   --bad-text: #ff9fa8;
   --notice-soft: #3b2f1b;
   --notice-line: #8a6b28;
   --notice-text: #f0cb8c;
-
-  --side: #14161c;
 }
 
 /* ---------- Base ---------- */
 
 :root {
-  /* The Intra uses Futura PT. Futura comes with macOS and iOS; other systems use the next match. */
-  font-family: "Futura PT", Jost, Futura, "Century Gothic", Helvetica, Arial, sans-serif;
+  font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   font-size: 14px;
   font-synthesis: none;
   color: var(--text);
@@ -97,9 +98,9 @@ body {
 
 h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
-  text-transform: uppercase;
+  letter-spacing: -.01em;
 }
 
 p {
@@ -172,34 +173,36 @@ button:disabled {
 .primary,
 .secondary,
 .danger {
-  padding: 5px 10px;
-  border: 1px solid var(--accent-line);
-  border-radius: 1px;
-  font-size: 12px;
-  line-height: 17px;
-  text-transform: uppercase;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
   white-space: nowrap;
 }
 
+/* The transparent border keeps it as tall as the others. */
 .primary {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: transparent;
+  background: var(--primary) border-box;
   color: #fff;
+  font-weight: 600;
 }
 
 .primary:hover {
-  border-color: var(--accent-hover);
-  background: var(--accent-hover);
+  filter: brightness(1.12);
 }
 
 .secondary {
-  color: var(--accent-text);
+  background: var(--input);
+  color: var(--text);
 }
 
 .secondary:hover:enabled,
 a.secondary:hover {
-  background: var(--accent-hover);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--hover);
 }
 
 .danger {
@@ -215,12 +218,17 @@ a.secondary:hover {
 input,
 select {
   width: 100%;
-  height: 34px;
-  padding: 6px 10px;
+  height: 36px;
+  padding: 6px 12px;
   border: 1px solid var(--input-line);
-  border-radius: 1px;
-  background: var(--surface);
+  border-radius: 10px;
+  background: var(--input);
   color: var(--text);
+}
+
+/* Browsers draw the open list on this colour. */
+option {
+  background: var(--surface);
 }
 
 input:focus,
@@ -270,20 +278,72 @@ select:focus {
 
 header {
   position: sticky;
-  top: 0;
+  top: 12px;
   z-index: 5;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  height: var(--header-height);
-  margin-left: var(--side-width);
-  padding: 0 16px 0 24px;
-  background: var(--surface);
+  gap: 24px;
+  width: min(100% - 32px, 1200px);
+  height: 56px;
+  margin: 12px auto;
+  padding: 0 14px 0 22px;
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  background: var(--raised);
+  box-shadow: 0 4px 30px #0000001a;
 }
 
-.room-name span {
-  margin-left: 10px;
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.logo b {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 21px;
+  letter-spacing: 0;
+}
+
+.logo span {
   color: var(--muted);
+}
+
+.nav {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+}
+
+.nav button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  border-radius: 32px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.nav button:hover {
+  color: var(--text);
+}
+
+.nav button.on {
+  background: var(--hover);
+  color: var(--accent-text);
+}
+
+.nav .icon {
+  width: 17px;
+  height: 17px;
 }
 
 .head-right {
@@ -315,9 +375,9 @@ header {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--accent-hover);
+  background: var(--tile);
   color: #fff;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .profile-menu {
@@ -365,11 +425,12 @@ header {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  min-width: 140px;
+  min-width: 160px;
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 2px;
-  background: var(--surface);
-  box-shadow: 0 2px 8px #0003;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 8px 30px #0004;
 }
 
 .profile-dropdown button {
@@ -384,93 +445,88 @@ header {
   background: var(--hover);
 }
 
-/* ---------- Layout & navigation ---------- */
+/* ---------- Layout ---------- */
+
+body {
+  display: flow-root;
+  min-height: 100vh;
+  background: radial-gradient(ellipse 900px 420px at 50% 0, var(--glow), transparent) no-repeat;
+}
 
 /* The page fills the window; long content scrolls inside its own card. */
 .layout {
   height: calc(100vh - var(--header-height));
   height: calc(100dvh - var(--header-height));
-  margin-left: var(--side-width);
-}
-
-aside {
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 6;
-  width: var(--side-width);
-  overflow: auto;
-  background: var(--side);
-  color: var(--side-text);
-}
-
-.logo {
-  display: grid;
-  place-items: center;
-  height: var(--header-height);
-  color: #fff;
-  font-family: monospace;
-  font-size: 24px;
-  font-weight: 900;
-  letter-spacing: -2px;
-}
-
-.nav button {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  height: 72px;
-}
-
-.nav button:hover,
-.nav button.on {
-  color: #fff;
-}
-
-.nav button:focus-visible {
-  outline-offset: -3px;
-}
-
-.nav .icon {
-  width: 26px;
-  height: 26px;
-  stroke-width: 1.2;
-}
-
-.nav span {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
 }
 
 .main {
   position: relative;
   display: flex;
   flex-direction: column;
+  width: min(100%, 1232px);
   height: 100%;
-  padding: 20px 24px;
+  margin: 0 auto;
+  padding: 8px 16px 16px;
   overflow: auto;
 }
 
 .panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   background: var(--surface);
+}
+
+.page-intro {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin: 4px 6px 14px;
+}
+
+.page-intro h1,
+.login-card h1 {
+  margin: 0;
+  background: var(--gradient);
+  background-clip: text;
+  color: transparent;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -.03em;
+  line-height: 1.2;
+}
+
+/* A small label with a dot. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px;
+  border: 1px solid var(--line);
+  border-radius: 32px;
+  background: var(--input);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.pill::before {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  content: "";
 }
 
 .banner {
   margin-bottom: 12px;
   padding: 8px 12px;
   border: 1px solid var(--notice-line);
-  border-radius: 2px;
+  border-radius: 12px;
   background: var(--notice-soft);
   color: var(--notice-text);
-  text-align: center;
-}
-
-.demo-note {
-  margin: -10px 0 6px;
-  color: var(--muted);
-  font-size: 12px;
   text-align: center;
 }
 
@@ -482,14 +538,12 @@ aside {
 
 /* ---------- Sign-in ---------- */
 
-body.signed-out header,
-body.signed-out aside {
+body.signed-out header {
   display: none;
 }
 
 body.signed-out .layout {
   height: auto;
-  margin: 0;
 }
 
 body.signed-out .main {
@@ -498,28 +552,33 @@ body.signed-out .main {
   min-height: 100vh;
   min-height: 100dvh;
   padding: 16px;
-  background: var(--side);
 }
 
 .login-card,
 .auth-card {
-  width: min(100%, 330px);
-  padding: 34px 32px 26px;
-  border-radius: 4px;
+  width: min(100%, 380px);
+  padding: 36px 34px 28px;
+  border-radius: 24px;
+  box-shadow: 0 20px 60px #0002;
   text-align: center;
 }
 
 .login-card .logo {
-  height: auto;
-  color: var(--text);
-  font-size: 34px;
+  justify-content: center;
 }
 
-.login-card h1,
+.login-card .logo b {
+  font-size: 30px;
+}
+
+.login-card h1 {
+  margin: 18px 0 12px;
+  font-size: 38px;
+}
+
 .auth-card h1 {
-  margin: 14px 0 2px;
-  font-size: 18px;
-  font-weight: 500;
+  margin: 0 0 6px;
+  font-size: 20px;
 }
 
 .login-card .primary,
@@ -530,13 +589,14 @@ body.signed-out .main {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 40px;
+  height: 46px;
   margin-top: 10px;
+  font-size: 14px;
 }
 
 .login-card h1 ~ .primary,
 .auth-card .primary {
-  margin-top: 24px;
+  margin-top: 28px;
 }
 
 .login-card .icon {
@@ -554,17 +614,10 @@ body.signed-out .main {
   color: var(--bad-text);
 }
 
-.login-theme,
-.login-theme:hover {
+.login-theme {
   position: absolute;
   top: 16px;
   right: 16px;
-  background: none;
-  color: var(--side-text);
-}
-
-.login-theme:hover {
-  color: #fff;
 }
 
 /* ---------- Calendar ---------- */
@@ -579,6 +632,13 @@ body.signed-out .main {
   color: var(--calendar);
 }
 
+/* The Intra uses Futura PT. Futura comes with macOS and iOS; other systems use the next match. */
+.calendar-head h2,
+.controls,
+.calendar-scroll {
+  font-family: "Futura PT", Jost, Futura, "Century Gothic", Helvetica, Arial, sans-serif;
+}
+
 .calendar-panel > * {
   width: 100%;
   max-width: 900px;
@@ -587,7 +647,8 @@ body.signed-out .main {
 .example {
   padding: 8px 10px;
   border: 1px solid var(--line);
-  background: var(--closed);
+  border-radius: 10px;
+  background: var(--stripe);
   color: var(--text);
   font-size: 12px;
 }
@@ -604,7 +665,7 @@ body.signed-out .main {
 .calendar-head h2 {
   font-size: 20px;
   font-weight: 500;
-  text-transform: none;
+  letter-spacing: 0;
 }
 
 .calendar-actions {
@@ -626,7 +687,8 @@ body.signed-out .main {
 
 .student-search {
   max-width: 220px;
-  height: 29px;
+  height: 32px;
+  border-radius: 32px;
 }
 
 /* One line that scrolls sideways when a student has many reservations. */
@@ -648,10 +710,10 @@ body.signed-out .main {
 
 .result {
   flex-shrink: 0;
-  padding: 5px 9px;
+  padding: 5px 12px;
   border: 1px solid var(--line);
-  border-radius: 2px;
-  background: var(--surface);
+  border-radius: 32px;
+  background: var(--input);
   color: var(--text);
   font-size: 12px;
 }
@@ -685,7 +747,7 @@ body.signed-out .main {
 }
 
 .today-button:hover:enabled {
-  background: var(--accent-hover);
+  background: var(--calendar-hover);
 }
 
 .navbtn {
@@ -888,44 +950,37 @@ body.signed-out .main {
   margin-bottom: 12px;
 }
 
-/* Agenda rows take the colour of their status. */
 .agenda-row {
-  --tone: var(--good);
   display: flex;
-  margin-bottom: 6px;
-  border: 1px solid var(--tone);
-  border-radius: 2px;
-}
-
-.agenda-row.bad {
-  --tone: var(--bad);
-}
-
-.agenda-row.past {
-  --tone: var(--neutral);
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--stripe);
 }
 
 .agenda-date {
-  flex: 0 0 78px;
-  align-content: center;
+  flex: 0 0 72px;
   padding: 8px 2px;
-  background: var(--tone);
+  border-radius: 12px;
+  background: var(--tile);
   color: #fff;
-  font-size: 13px;
+  font-size: 12px;
   text-align: center;
 }
 
 .agenda-date b {
   display: block;
-  font-size: 26px;
-  font-weight: 400;
-  line-height: 28px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 26px;
 }
 
 .agenda-details {
   flex: 1;
   min-width: 0;
-  padding: 9px 14px;
+  padding: 0 16px;
 }
 
 .agenda-details small {
@@ -937,7 +992,6 @@ body.signed-out .main {
 
 .agenda-row .action-row {
   justify-content: flex-end;
-  padding-right: 12px;
 }
 
 .record-list,
@@ -976,17 +1030,18 @@ body.signed-out .main {
 }
 
 .status {
-  padding: 2px 6px;
-  border-radius: 3px;
-  background: var(--neutral-badge);
-  color: #fff;
+  padding: 3px 10px;
+  border-radius: 32px;
+  background: var(--hover);
+  color: var(--accent-text);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
 }
 
 .status.bad {
-  background: var(--bad-badge);
+  background: var(--bad-soft);
+  color: var(--bad-text);
 }
 
 .action-row {
@@ -997,8 +1052,8 @@ body.signed-out .main {
 }
 
 .action-row button {
-  padding: 2px 8px;
-  font-size: 11px;
+  padding: 3px 12px;
+  font-size: 12px;
 }
 
 .empty {
@@ -1045,7 +1100,9 @@ body.signed-out .main {
   padding: 8px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
-  font-weight: 700;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
   text-align: left;
 }
 
@@ -1068,21 +1125,21 @@ body.signed-out .main {
 /* ---------- Dialogs & toast ---------- */
 
 dialog {
-  width: min(94vw, 380px);
+  width: min(94vw, 400px);
   padding: 0;
-  border: 0;
-  border-radius: 4px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
   background: var(--surface);
-  box-shadow: 0 5px 15px #00000080;
+  box-shadow: 0 20px 60px #0006;
   color: var(--text);
 }
 
 dialog::backdrop {
-  background: #14161a80;
+  background: #050a18b3;
 }
 
 .dialog-body {
-  padding: 16px;
+  padding: 20px;
 }
 
 .dialog-title {
@@ -1122,7 +1179,7 @@ dialog::backdrop {
   padding: 10px;
   overflow: auto;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 12px;
 }
 
 .rule {
@@ -1148,9 +1205,10 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px;
+  padding: 12px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 14px;
+  background: var(--stripe);
 }
 
 .useful-link:hover {
@@ -1183,16 +1241,15 @@ dialog::backdrop {
   bottom: 16px;
   z-index: 10;
   max-width: 90vw;
-  padding: 10px 14px;
-  border-left: 3px solid var(--accent);
-  border-radius: 3px;
-  background: var(--side);
-  box-shadow: 0 2px 8px #0003;
+  padding: 12px 20px;
+  border: 1px solid #ffffff2e;
+  border-radius: 24px;
+  background: #16213d;
+  box-shadow: 0 8px 30px #0005;
   color: #fff;
 }
 
 .toast.bad {
-  border-color: #fff;
   background: #a52a3a;
 }
 
@@ -1200,19 +1257,21 @@ dialog::backdrop {
 
 /* The page scrolls normally here; only the calendar keeps its own scrolling. */
 @media (max-width: 700px) {
-  :root {
-    --side-width: 0px;
-    --header-height: 52px;
-  }
-
+  /* The pages move to a second row of the header. */
   header {
-    padding: 0 12px;
+    position: static;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0;
+    width: calc(100% - 20px);
+    height: auto;
+    margin: 10px auto;
+    padding: 8px 10px 8px 16px;
+    border-radius: 22px;
   }
 
-  .room-name span,
   .profile-menu strong,
-  .profile-menu summary .icon,
-  aside .logo {
+  .profile-menu summary .icon {
     display: none;
   }
 
@@ -1221,39 +1280,32 @@ dialog::backdrop {
     height: auto;
   }
 
-  aside {
-    position: static;
-    width: auto;
-  }
-
   .nav {
-    display: flex;
+    order: 1;
+    flex: 1 0 100%;
+    margin: 8px 0 0 -6px;
   }
 
   .nav button {
     flex: 1;
-    gap: 2px;
-    height: 54px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 48px;
     padding: 6px 2px;
-    font-size: 12px;
-  }
-
-  .nav .icon {
-    width: 22px;
-    height: 22px;
-  }
-
-  .nav span {
-    position: static;
-    width: auto;
-    height: auto;
-    clip-path: none;
+    border-radius: 14px;
+    font-size: 11px;
   }
 
   .main {
     display: block;
-    padding: 16px 10px;
+    padding: 4px 10px 16px;
     overflow: visible;
+  }
+
+  .page-intro h1 {
+    font-size: 24px;
   }
 
   .calendar-panel {
@@ -1274,8 +1326,8 @@ dialog::backdrop {
 
   .calendar-scroll {
     flex: none;
-    height: calc(100vh - 320px);
-    height: calc(100dvh - 320px);
+    height: calc(100vh - 370px);
+    height: calc(100dvh - 370px);
     min-height: 300px;
   }
 
@@ -1298,8 +1350,7 @@ dialog::backdrop {
 
   .agenda-row .action-row {
     width: 100%;
-    padding: 8px;
-    border-top: 1px solid var(--line-soft);
+    padding-top: 10px;
   }
 
   /* Touch targets. Inputs use 16px text because smaller text makes iPhones zoom in. */
