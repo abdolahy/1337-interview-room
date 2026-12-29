@@ -12,7 +12,8 @@ const STATUS_OPTIONS = {
   cancelled: 'Cancelled'
 };
 
-export const NO_FILTERS = { text: '', status: 'all', day: '' };
+// `student` is the search on the staff calendar; the others filter the records.
+export const NO_FILTERS = { student: '', text: '', status: 'all', day: '' };
 
 export function renderRecords(main, state) {
   const { text, status, day } = state.filters;

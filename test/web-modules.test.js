@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { freeRanges } from '../web/availability.js';
 import { html } from '../web/html.js';
-import { bookingsInWeek, filterRecords, toCsv } from '../web/records-data.js';
+import { bookingsInWeek, filterRecords, findStudentBookings, nearestBooking, toCsv } from '../web/records-data.js';
 
 describe('html templates', () => {
   test('escape inserted text', () => {
@@ -90,6 +90,30 @@ describe('staff records', () => {
     assert.deepEqual(week.map(row => row.id), ['past', 'first-day']);
     assert.ok(week.every(row => row.login === 'sample_student'));
     assert.deepEqual(bookingsInWeek(rows, '2026-06-15').map(row => row.id), ['upcoming', 'running', 'just-ended']);
+  });
+
+  test('of one student can be found by login, without cancelled ones', () => {
+    const find = text => findStudentBookings(rows, text).map(row => row.id);
+    assert.deepEqual(find(' other_STUDENT '), ['upcoming']);
+    assert.deepEqual(find('sample'), ['running', 'just-ended', 'past', 'first-day', 'week-before']);
+    assert.deepEqual(find('nobody'), []);
+    assert.equal(find('').length, rows.length - 1);
+  });
+
+  test('of a complete login leave out longer logins but include Discord bookings', () => {
+    const similar = [
+      record('web', '2026-06-16', { login: 'aogbi' }),
+      record('discord', '2026-06-16', { login: 'aogbi (Discord, unverified)' }),
+      record('longer', '2026-06-16', { login: 'aogbi2' })
+    ];
+    assert.deepEqual(findStudentBookings(similar, 'aogbi').map(row => row.id), ['web', 'discord']);
+    assert.equal(findStudentBookings(similar, 'aogb').length, 3);
+  });
+
+  test('of a student lead to the next one, or the latest when all have passed', () => {
+    const later = record('later', '2026-06-20');
+    assert.equal(nearestBooking([later, ...rows], now).id, 'running');
+    assert.equal(nearestBooking(rows.slice(2), now).id, 'just-ended');
   });
 
   test('export to CSV with a heading and one line per record', () => {

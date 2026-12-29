@@ -5,7 +5,7 @@ import { get, isSessionExpired, post } from './api.js';
 import { openBookingDialog, toggleInlineRules } from './booking-dialog.js';
 import { openCancelDialog } from './cancel-dialog.js';
 import { enableCalendarDrag, isDragging } from './calendar-drag.js';
-import { renderCalendar, weekStart } from './calendar.js';
+import { renderCalendar, scrollToBooking, updateCalendar, weekStart } from './calendar.js';
 import { IS_STAFF_PORTAL } from './config.js';
 import { closeDialog, isDialogOpen, showToast } from './dialog.js';
 import { byId } from './dom.js';
@@ -13,7 +13,7 @@ import { html } from './html.js';
 import { enableInstall, installApp } from './install.js';
 import { enableProfileMenuDismissal, isProfileMenuOpen, renderNav, renderProfile } from './layout.js';
 import { renderMyBookings } from './my-bookings.js';
-import { bookingsInWeek } from './records-data.js';
+import { findStudentBookings, intraLogin, nearestBooking } from './records-data.js';
 import { exportCsv, NO_FILTERS, renderRecords, updateRecords } from './records.js';
 import { showRules } from './room-rules.js';
 import { demoSignIn, showSignIn, signOut } from './sign-in.js';
@@ -23,15 +23,17 @@ import { showUsefulLinks } from './useful-links.js';
 const REFRESH_MS = 60_000;
 
 const PAGES = { calendar: renderCalendar, mine: renderMyBookings, records: renderRecords };
+// Pages with inputs or a scroll position to keep when only the data changes.
+const UPDATES = { calendar: updateCalendar, records: updateRecords };
 
 const state = {
   me: null,
   now: null, // { day, minute } in campus time, as of the last load
   view: 'calendar',
   week: null, // Monday of the week shown
-  bookings: [], // everyone's bookings in that week; only staff get logins
+  bookings: [], // students: everyone's booked times in that week, without logins
   mine: [],
-  records: [],
+  records: [], // staff: every booking, newest first
   filters: { ...NO_FILTERS }
 };
 
@@ -52,6 +54,7 @@ const actions = {
   'navigate': ({ dataset }) => navigate(dataset.view),
   'show-this-week': () => changeWeek(weekStart(state.now.day)),
   'shift-week': ({ dataset }) => changeWeek(shiftDay(requestedWeek, Number(dataset.days))),
+  'show-booking': ({ dataset }) => showBooking(dataset),
   'reserve': () => reserve(),
   'confirm-cancel': ({ dataset }) => openCancelDialog(dataset.id),
   'cancel': ({ dataset }) => cancelReservation(dataset.id),
@@ -62,10 +65,7 @@ async function loadPage(week) {
   const { me, today, minute } = await get('session');
   const page = { me, now: { day: today, minute }, week: week ?? weekStart(today) };
   if (!canUsePortal(me)) return page;
-  if (IS_STAFF_PORTAL) {
-    const records = (await get('staff')).rows;
-    return { ...page, records, bookings: bookingsInWeek(records, page.week) };
-  }
+  if (IS_STAFF_PORTAL) return { ...page, records: (await get('staff')).rows };
 
   const [calendar, mine] = await Promise.all([get(`calendar?from=${page.week}`), get('mine')]);
   return { ...page, bookings: calendar.rows, mine: mine.rows };
@@ -99,7 +99,7 @@ function showLoadedPage() {
   }
   document.body.classList.remove('signed-out');
   renderProfile(state.me);
-  if (shownView === 'records') updateRecords(state);
+  if (shownView === state.view && UPDATES[shownView]) UPDATES[shownView](state);
   else showPage();
 }
 
@@ -132,6 +132,20 @@ async function changeWeek(week) {
   } catch (error) {
     handleError(error);
   }
+}
+
+async function showBooking({ day, start }) {
+  const week = weekStart(day);
+  if (week !== requestedWeek) await changeWeek(week);
+  if (state.week === week) scrollToBooking({ day, start });
+}
+
+/** Once the search finds a single student, the calendar moves to their nearest booking. */
+function searchStudent() {
+  updateCalendar(state);
+  if (!state.filters.student.trim()) return;
+  const found = findStudentBookings(state.records, state.filters.student);
+  if (new Set(found.map(intraLogin)).size === 1) showBooking(nearestBooking(found, state.now));
 }
 
 function reserve(range) {
@@ -211,7 +225,8 @@ async function boot() {
     const { filter } = event.target.dataset;
     if (!filter) return;
     state.filters[filter] = event.target.value;
-    updateRecords(state);
+    if (filter === 'student') searchStudent();
+    else updateRecords(state);
   });
 
   try {

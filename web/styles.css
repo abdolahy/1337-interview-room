@@ -603,6 +603,44 @@ body.signed-out .main {
   justify-self: start;
 }
 
+.student-search {
+  max-width: 220px;
+  height: 29px;
+}
+
+/* One line that scrolls sideways when a student has many reservations. */
+.search-results {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  overflow-x: auto;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.search-results:empty {
+  display: none;
+}
+
+.result {
+  flex-shrink: 0;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.result:hover,
+.result[aria-current] {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
 .controls {
   display: flex;
   justify-content: flex-end;
@@ -658,6 +696,8 @@ body.signed-out .main {
 .calendar-grid {
   display: grid;
   grid-template-columns: 84px repeat(7, minmax(96px, 1fr));
+  /* As wide as its columns, so the hours stay in view when scrolling sideways. */
+  min-width: max-content;
 }
 
 .day-head {

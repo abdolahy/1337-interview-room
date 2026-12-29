@@ -7,6 +7,7 @@ import { byId, setContent } from './dom.js';
 import { formatClock, formatDay, formatRange, formatWeek } from './format.js';
 import { html } from './html.js';
 import { icon } from './icons.js';
+import { bookingsInWeek, findStudentBookings, intraLogin } from './records-data.js';
 
 // Pixels per slot. The styles receive it as --slot-height.
 export const SLOT_HEIGHT = 15;
@@ -24,43 +25,87 @@ const toPixels = minutes => minutes / SLOT_MINUTES * SLOT_HEIGHT;
 export const weekStart = day => shiftDay(day, -((middayUtc(day).getUTCDay() + 6) % 7));
 
 export function renderCalendar(main, state) {
-  const previous = byId('calendar-scroll');
-  const top = previous?.scrollTop ?? toPixels(FIRST_VISIBLE_MINUTE);
-  const left = previous?.scrollLeft ?? 0;
-  setContent(main, calendarPage(state));
-  byId('calendar-scroll').scrollTo(left, top);
-}
-
-function calendarPage({ me, now, week, bookings, mine }) {
-  const days = Array.from({ length: 7 }, (_, i) => shiftDay(week, i));
-  return html`
+  setContent(main, html`
     ${pageIntro('Room calendar')}
-    ${!me.approved && html`
-      <div class="banner">Your Intra login is awaiting Bocal approval. You can browse the schedule while you wait.</div>`}
+    <div id="calendar-notice"></div>
     <section class="panel calendar-panel">
       <div class="calendar-head">
         ${IS_STAFF_PORTAL
-          ? html`<span></span>`
+          ? studentSearch(state)
           : html`<button type="button" class="secondary" data-action="reserve">Reserve the room</button>`}
-        <h2>${formatWeek(week)}</h2>
-        <div class="controls">
-          <button type="button" class="today-button" data-action="show-this-week" ${week === weekStart(now.day) && 'disabled'}>Today</button>
-          <button type="button" class="navbtn" data-action="shift-week" data-days="-7" aria-label="Previous week">${icon('left')}</button>
-          <button type="button" class="navbtn" data-action="shift-week" data-days="7" aria-label="Next week">${icon('right')}</button>
-        </div>
+        <h2 id="calendar-week"></h2>
+        <div class="controls" id="calendar-controls"></div>
       </div>
-      <div class="calendar-scroll" id="calendar-scroll">
-        <div class="calendar-grid" style="--slot-height:${SLOT_HEIGHT}px">
-          <div class="day-head corner"></div>
-          ${days.map(day => dayHeading(day, now))}
-          <div class="hours">${Array.from({ length: 24 }, (_, hour) => html`
-            <div class="hour">${formatClock(hour * 60)}</div>`)}
-          </div>
-          ${days.map(day => dayColumn(day, bookings.filter(booking => booking.day === day), mine, now))}
-        </div>
-      </div>
+      <div class="search-results" id="search-results" aria-live="polite"></div>
+      <div class="calendar-scroll" id="calendar-scroll"></div>
       <div class="hint">${HINT}</div>
-    </section>`;
+    </section>`);
+  updateCalendar(state);
+  byId('calendar-scroll').scrollTop = toPixels(FIRST_VISIBLE_MINUTE);
+}
+
+/** Updates the data only, leaving the search box and the scroll position alone. */
+export function updateCalendar({ me, now, week, bookings, mine, records, filters }) {
+  const found = IS_STAFF_PORTAL ? findStudentBookings(records, filters.student) : [];
+  const shown = IS_STAFF_PORTAL ? bookingsInWeek(found, week) : bookings;
+  setContent(byId('calendar-notice'), html`${!me.approved && html`
+    <div class="banner">Your Intra login is awaiting Bocal approval. You can browse the schedule while you wait.</div>`}`);
+  setContent(byId('calendar-week'), formatWeek(week));
+  setContent(byId('calendar-controls'), weekControls(week, now));
+  setContent(byId('search-results'), html`${filters.student.trim() && searchResults(found, week)}`);
+  setContent(byId('calendar-scroll'), calendarGrid(week, shown, mine, now));
+}
+
+/** Scrolls the calendar, but not the page, to a booking in the week shown. */
+export function scrollToBooking({ day, start }) {
+  const scroller = byId('calendar-scroll');
+  const target = scroller?.querySelector(`[data-day="${day}"] [data-start="${start}"]`);
+  if (!target) return;
+  const outer = scroller.getBoundingClientRect();
+  const inner = target.getBoundingClientRect();
+  scroller.scrollBy(
+    inner.left - outer.left - (outer.width - inner.width) / 2,
+    inner.top - outer.top - (outer.height - inner.height) / 2
+  );
+}
+
+const uniqueLogins = rows => [...new Set(rows.map(intraLogin))].sort();
+
+const studentSearch = ({ records, filters }) => html`
+  <input type="search" class="student-search" data-filter="student" list="student-logins" autocomplete="off"
+    aria-label="Search for a student by Intra login" placeholder="Search for a student" value="${filters.student}">
+  <datalist id="student-logins">${uniqueLogins(records).map(login => html`<option value="${login}"></option>`)}</datalist>`;
+
+/** Every reservation of one student, in any week, or advice on narrowing the search. */
+function searchResults(found, week) {
+  const logins = uniqueLogins(found);
+  if (!logins.length) return html`<span>No reservations found.</span>`;
+  if (logins.length > 1) return html`<span>${logins.length} students match. Type the full login to see one.</span>`;
+  return html`
+    <span>${logins[0]}: ${found.length} ${found.length === 1 ? 'reservation' : 'reservations'}</span>
+    ${found.map(({ day, start, end }) => html`
+      <button type="button" class="result" data-action="show-booking" data-day="${day}" data-start="${start}"
+        ${weekStart(day) === week && html`aria-current="true"`}>
+        ${formatDay(day, { day: 'numeric', month: 'short', year: 'numeric' })}, ${formatRange({ start, end })}
+      </button>`)}`;
+}
+
+const weekControls = (week, now) => html`
+  <button type="button" class="today-button" data-action="show-this-week" ${week === weekStart(now.day) && 'disabled'}>Today</button>
+  <button type="button" class="navbtn" data-action="shift-week" data-days="-7" aria-label="Previous week">${icon('left')}</button>
+  <button type="button" class="navbtn" data-action="shift-week" data-days="7" aria-label="Next week">${icon('right')}</button>`;
+
+function calendarGrid(week, bookings, mine, now) {
+  const days = Array.from({ length: 7 }, (_, i) => shiftDay(week, i));
+  return html`
+    <div class="calendar-grid" style="--slot-height:${SLOT_HEIGHT}px">
+      <div class="day-head corner"></div>
+      ${days.map(day => dayHeading(day, now))}
+      <div class="hours">${Array.from({ length: 24 }, (_, hour) => html`
+        <div class="hour">${formatClock(hour * 60)}</div>`)}
+      </div>
+      ${days.map(day => dayColumn(day, bookings.filter(booking => booking.day === day), mine, now))}
+    </div>`;
 }
 
 const dayHeading = (day, now) => html`

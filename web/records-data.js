@@ -35,6 +35,23 @@ export function toCsv(rows) {
   return lines.map(cells => cells.map(csvCell).join(',')).join('\n');
 }
 
+/** The Intra login alone, without the note added to bookings made on Discord. */
+export const intraLogin = row => row.login.split(' ')[0];
+
+/**
+ * Active bookings of the student that staff search for. A complete login finds
+ * only that student; otherwise every login containing the text matches.
+ */
+export function findStudentBookings(rows, text) {
+  const query = text.trim().toLowerCase();
+  const active = rows.filter(row => !row.cancelled_at);
+  const exact = active.filter(row => intraLogin(row).toLowerCase() === query);
+  return exact.length ? exact : active.filter(row => intraLogin(row).toLowerCase().includes(query));
+}
+
+/** The next booking, or the most recent one when none is left. Expects the newest first. */
+export const nearestBooking = (rows, now) => rows.findLast(row => !hasEnded(row, now)) ?? rows[0];
+
 /** The bookings on the staff calendar for the seven days from `firstDay`. */
 export function bookingsInWeek(rows, firstDay) {
   const lastDay = shiftDay(firstDay, 6);
