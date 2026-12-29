@@ -5,7 +5,7 @@ const root = document.documentElement;
 export function toggleTheme() {
   root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
   try {
-    localStorage.setItem('room-theme', root.dataset.theme);
+    localStorage.setItem('theme', root.dataset.theme);
   } catch {
     // Storage can be blocked; the choice then lasts until the page reloads.
   }
