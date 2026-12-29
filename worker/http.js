@@ -11,7 +11,7 @@ export const json = (data, status = 200, headers = {}) => new Response(JSON.stri
 });
 
 export const tooManyRequests = () =>
-  json({ error: 'Too many requests. Wait a minute and try again.' }, 429, { 'retry-after': '60' });
+  json({ error: 'That was too many tries. Wait a minute and try again.' }, 429, { 'retry-after': '60' });
 
 export const fail = (message, status = 400) => json({ error: message }, status);
 

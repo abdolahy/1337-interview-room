@@ -7,26 +7,22 @@ import { icon } from './icons.js';
 import { canInstall } from './install.js';
 
 const PAGES = [
-  { view: 'calendar', icon: 'calendar', label: 'Calendar' },
+  { view: 'calendar', label: 'Calendar' },
   IS_STAFF_PORTAL
-    ? { view: 'records', icon: 'records', label: 'Records' }
-    : { view: 'mine', icon: 'clock', label: 'My bookings' }
+    ? { view: 'records', label: 'Records' }
+    : { view: 'mine', label: 'My bookings' }
 ];
 
-const navButton = (iconName, label, attributes) => html`
-  <button type="button" ${attributes}>
-    ${icon(iconName)}
-    <span>${label}</span>
-  </button>`;
+const navButton = (label, attributes) => html`<button type="button" ${attributes}>${label}</button>`;
 
-const pageButton = ({ view, icon: iconName, label }, currentView) => navButton(iconName, label, html`
+const pageButton = ({ view, label }, currentView) => navButton(label, html`
   data-action="navigate" data-view="${view}" ${view === currentView && html`class="on" aria-current="page"`}`);
 
 export function renderNav(currentView) {
   setContent(byId('nav'), html`
     ${PAGES.map(page => pageButton(page, currentView))}
-    ${!IS_STAFF_PORTAL && navButton('external', 'Useful links', html`data-action="show-useful-links"`)}
-    ${canInstall() && navButton('download', 'Install app', html`data-action="install-app"`)}`);
+    ${!IS_STAFF_PORTAL && navButton('Useful links', html`data-action="show-useful-links"`)}
+    ${canInstall() && navButton('Install app', html`data-action="install-app"`)}`);
 }
 
 export function renderProfile({ login, role }) {
@@ -38,7 +34,7 @@ export function renderProfile({ login, role }) {
         ${icon('down')}
       </summary>
       <div class="profile-dropdown">
-        <p>${role === 'staff' ? 'Bocal staff' : 'Student'} account</p>
+        <p>Signed in as ${role === 'staff' ? 'staff' : 'a student'}</p>
         <button type="button" data-action="sign-out">${icon('signOut')}Sign out</button>
       </div>
     </details>`);

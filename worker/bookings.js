@@ -23,7 +23,7 @@ const MAX_PER_HOUR = 30; // also counts cancelled bookings
 const HOUR_MS = 60 * 60 * 1000;
 
 export const LIMIT_MESSAGE =
-  'You have reached the booking limit. Cancel a booking you do not need, or try again later.';
+  'You have too many bookings. Cancel one you do not need, or try again later.';
 
 /**
  * Creates a booking unless it overlaps an active one or its owner has reached a

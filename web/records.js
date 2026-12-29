@@ -18,19 +18,16 @@ export const NO_FILTERS = { student: '', text: '', status: 'all', day: '' };
 export function renderRecords(main, state) {
   const { text, status, day } = state.filters;
   setContent(main, html`
-    ${pageIntro('Reservation records')}
-    <section class="panel records-panel">
-      <div class="card-head">
-        <h2>Who booked and when</h2>
-        <button type="button" class="secondary" data-action="export-csv">Export CSV</button>
-      </div>
+    ${pageIntro('Records')}
+    <section class="records-panel">
       <div class="filter-row">
-        <input data-filter="text" aria-label="Search by Intra login or date" placeholder="Search by Intra login or date" value="${text}">
+        <input data-filter="text" aria-label="Search by login or date" placeholder="Login or date" value="${text}">
         <select data-filter="status" aria-label="Filter by status" style="width:auto">
           ${Object.entries(STATUS_OPTIONS).map(([value, label]) => html`
             <option value="${value}" ${value === status && 'selected'}>${label}</option>`)}
         </select>
         <input type="date" data-filter="day" aria-label="Filter by interview date" style="flex:0 1 155px;min-width:145px" value="${day}">
+        <button type="button" class="secondary" data-action="export-csv">Download CSV</button>
       </div>
       <div class="table-wrap" id="record-rows"></div>
     </section>`);
@@ -42,7 +39,7 @@ export function updateRecords({ records, filters, now }) {
   const rows = filterRecords(records, filters, now);
   setContent(byId('record-rows'), rows.length
     ? recordsTable(rows)
-    : emptyState('No matching reservations'));
+    : emptyState('No bookings found', 'Try another login or date.'));
 }
 
 const recordsTable = rows => html`

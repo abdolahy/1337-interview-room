@@ -21,7 +21,7 @@ export function openBookingDialog({ today, range, onSubmit }) {
     start: DEFAULT_START,
     end: DEFAULT_START + DEFAULT_DURATION
   };
-  openDialog('Reserve interview room', bookingForm({ firstDay: tomorrow, lastDay: shiftDay(today, MAX_DAYS_AHEAD), day, start, end }));
+  openDialog('Book the room', bookingForm({ firstDay: tomorrow, lastDay: shiftDay(today, MAX_DAYS_AHEAD), day, start, end }));
 
   const form = byId('booking-form');
   keepDuration(form.elements.start, form.elements.end);
@@ -32,7 +32,6 @@ export function openBookingDialog({ today, range, onSubmit }) {
 }
 
 const bookingForm = ({ firstDay, lastDay, day, start, end }) => html`
-  <p>Pick a date, start time and interview duration.</p>
   <form id="booking-form">
     <div class="field">
       <label for="day">Date</label>
@@ -40,18 +39,18 @@ const bookingForm = ({ firstDay, lastDay, day, start, end }) => html`
     </div>
     <div class="formrow">
       <div class="field">
-        <label for="start">Start time</label>
+        <label for="start">From</label>
         <select id="start">${timeOptions(0, DAY_MINUTES - SLOT_MINUTES, start)}</select>
       </div>
       <div class="field">
-        <label for="end">End time</label>
+        <label for="end">Until</label>
         <select id="end">${timeOptions(SLOT_MINUTES, DAY_MINUTES, end)}</select>
       </div>
     </div>
     <p id="duration" class="muted" role="status"></p>
     <div class="check">
       <input type="checkbox" id="agree" required>
-      <label for="agree">I agree to the room rules.</label>
+      <label for="agree">I have read the room rules</label>
       <button type="button" class="rules-trigger" data-action="toggle-inline-rules" title="Show room rules"
         aria-label="Show room rules" aria-expanded="false" aria-controls="inline-rules">${icon('info')}</button>
     </div>
@@ -59,7 +58,7 @@ const bookingForm = ({ firstDay, lastDay, day, start, end }) => html`
     <div class="error" id="booking-error" role="alert"></div>
     <div class="dialog-actions">
       <button type="button" class="secondary" data-action="close-dialog">Cancel</button>
-      <button type="submit" class="primary">Confirm reservation</button>
+      <button type="submit" class="primary">Book</button>
     </div>
   </form>`;
 
@@ -77,8 +76,8 @@ function keepDuration(startSelect, endSelect) {
   const describe = () => {
     const minutes = selectedDuration();
     byId('duration').textContent = minutes > 0
-      ? `Duration: ${minutes} minutes`
-      : 'End time must be after start.';
+      ? `${minutes} minutes`
+      : 'The end has to be after the start.';
   };
   startSelect.addEventListener('change', () => {
     endSelect.value = Math.min(Number(startSelect.value) + chosen, DAY_MINUTES);

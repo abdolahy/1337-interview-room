@@ -1,6 +1,5 @@
-// Dates, times and statuses as people read them.
+// Dates and times as people read them.
 
-import { hasEnded } from '../shared/rules.js';
 import { CAMPUS_TIME_ZONE, middayUtc, shiftDay } from '../shared/time.js';
 
 const timestampFormat = new Intl.DateTimeFormat('en-GB', {
@@ -31,10 +30,3 @@ export function formatClock(minute) {
 export const formatRange = ({ start, end }) => `${formatClock(start)} – ${formatClock(end)}`;
 
 export const formatTimestamp = timestamp => timestampFormat.format(new Date(timestamp));
-
-/** `tone` is the modifier class for the colours. */
-export function reservationStatus(reservation, now) {
-  if (reservation.cancelled_at) return { label: 'Cancelled', tone: 'bad' };
-  if (hasEnded(reservation, now)) return { label: 'Past interview', tone: 'past' };
-  return { label: 'Reserved', tone: '' };
-}

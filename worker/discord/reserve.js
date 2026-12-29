@@ -26,17 +26,17 @@ export async function reserveFromText(env, { discordId, requestId, text, isDirec
   const createdAt = new Date().toISOString();
   const login = await linkLogin({ first, run }, { uid, login: request.login, createdAt });
   if (login !== request.login) {
-    return `Your Discord account has a reservation under the login "${login}", so it can only book as "${login}". `
-      + 'If that login is wrong, cancel its reservation with /room-cancel, then book again with the right one.';
+    return `You already have a booking under the login "${login}", so it can only book as "${login}". `
+      + 'If that login is wrong, cancel with /room-cancel and book again with the right one.';
   }
 
   const id = `discord-${requestId}`;
-  const confirmation = `Reserved: ${request.day} ${formatMinute(request.start)}–${formatMinute(request.end)}.`;
+  const confirmation = `Booked: ${request.day} ${formatMinute(request.start)}–${formatMinute(request.end)}.`;
   if (await first('SELECT id FROM reservations WHERE id = ? AND uid = ?', id, uid)) return confirmation;
 
   const problem = await insertBooking({ first, run }, { id, uid, ...request, createdAt });
   if (problem === 'limit') return LIMIT_MESSAGE;
-  if (problem) return 'That time is unavailable or already reserved. Choose another time.';
+  if (problem) return 'Someone already booked that time. Pick another one.';
   await run(
     'INSERT OR IGNORE INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, ?, ?)',
     id, await encryptRecipient(env, discordId), request.day, request.start
@@ -52,11 +52,11 @@ export async function reserveFromText(env, { discordId, requestId, text, isDirec
   return [
     confirmation,
     canRemind
-      ? `The bot will remind you by direct message ${REMINDER_MINUTES} minutes before.`
-      : 'Discord does not let the bot message you, so you will not get a reminder. '
-        + 'To get one next time, allow direct messages from the bot or join a server that has it.',
-    `Collect the key at Bocal from ${REMINDER_MINUTES} minutes before, and return it as soon as you finish.`,
-    'To cancel your last reservation, use /room-cancel.'
+      ? `I will message you ${REMINDER_MINUTES} minutes before.`
+      : 'Discord does not let me message you, so you will not get a reminder. '
+        + 'To get one next time, allow my direct messages or join a server I am in.',
+    `Get the key from Bocal ${REMINDER_MINUTES} minutes before, and bring it back as soon as you finish.`,
+    'To cancel, use /room-cancel.'
   ].join('\n');
 }
 

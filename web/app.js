@@ -153,7 +153,7 @@ function searchStudent() {
 
 function reserve(range) {
   if (state.me.role !== 'student' || !state.me.approved) {
-    showToast('Bocal approval is required before booking.', { isError: true });
+    showToast('Bocal has to approve your account before you can book.', { isError: true });
     return;
   }
   openBookingDialog({ today: state.now.day, range, onSubmit: book });
@@ -169,7 +169,7 @@ async function book(booking) {
   }
   closeDialog();
   askForNotifications();
-  await showSaved('Reservation confirmed. Keep the site open for a reminder 30 minutes before.', weekStart(booking.day));
+  await showSaved('Booked. Keep this page open if you want a reminder 30 minutes before.', weekStart(booking.day));
 }
 
 async function cancelReservation(id) {
@@ -180,7 +180,7 @@ async function cancelReservation(id) {
     handleError(error);
     return;
   }
-  await showSaved('Reservation cancelled.');
+  await showSaved('Your booking is cancelled.');
 }
 
 /** The change is already saved here, so a failed reload must not look like a failed change. */
@@ -190,7 +190,7 @@ async function showSaved(message, week) {
     showToast(message);
   } catch (error) {
     if (isSessionExpired(error)) endSession();
-    else showToast(`${message} Reload the page to see the change.`);
+    else showToast(`${message} Reload the page to see it.`);
   }
 }
 
@@ -209,10 +209,10 @@ async function autoRefresh() {
 
 function showLoadError(error) {
   byId('main').innerHTML = html`
-    <div class="auth-card panel">
-      <h1>Unable to load</h1>
+    <div class="auth-card">
+      <h1>The page did not load</h1>
       <p>${error.message}</p>
-      <button type="button" class="primary" data-action="reload">Retry</button>
+      <button type="button" class="primary" data-action="reload">Try again</button>
     </div>`;
 }
 

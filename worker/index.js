@@ -67,7 +67,7 @@ export default {
       return await route(req, env);
     } catch (error) {
       console.error('Request failed:', error.message);
-      return fail('Something went wrong. Please try again.', 500);
+      return fail('Something broke on our side. Try again.', 500);
     }
   }
 };

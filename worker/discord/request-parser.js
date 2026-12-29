@@ -54,7 +54,7 @@ export function parseRequest(text, now) {
   const lines = text.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (GREETING.test(lines[0] || '')) lines.shift();
   if (lines.length !== 4) {
-    return { error: `Use four lines: Intra login, time range, duration, date. Example:\n${REQUEST_EXAMPLE}` };
+    return { error: `Write four lines: your login, the time, how long and the date. Like this:\n${REQUEST_EXAMPLE}` };
   }
   const [login, range, duration, date] = lines;
   const times = range.split(/\s*(?:->|→|–|—|\s-\s)\s*/);
@@ -62,15 +62,15 @@ export function parseRequest(text, now) {
   const day = parseDate(date, now.day);
 
   if (login === EXAMPLE_LOGIN) return { error: `Replace "${EXAMPLE_LOGIN}" with your own Intra login.` };
-  if (!/^[a-z][a-z0-9_-]{1,19}$/.test(login)) return { error: 'Enter your own valid Intra login.' };
-  if (!day) return { error: 'Enter a valid date, e.g. 30 dec 2026 or 2026-12-30.' };
+  if (!/^[a-z][a-z0-9_-]{1,19}$/.test(login)) return { error: 'That does not look like an Intra login.' };
+  if (!day) return { error: 'I could not read the date. Write it like 30 dec 2026 or 2026-12-30.' };
   const dayError = bookableDayError(day, now);
   if (dayError) return { error: dayError };
   if (!isValidRange(day, start, end)) {
-    return { error: 'Choose a valid range in 15-minute increments, with the end after the start.' };
+    return { error: 'Use steps of 15 minutes, with the end after the start.' };
   }
   if (parseDuration(duration) !== end - start) {
-    return { error: 'The stated duration must match the time range.' };
+    return { error: 'The duration does not match the times.' };
   }
   return { login, day, start, end };
 }

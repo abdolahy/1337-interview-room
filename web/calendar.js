@@ -16,8 +16,8 @@ const TWO_LINE_MINUTES = 30;
 const FIRST_VISIBLE_MINUTE = 8 * 60;
 
 const HINT = IS_STAFF_PORTAL
-  ? 'Each booking shows who reserved it. Use the arrows to see past and future weeks. Times are in Casablanca time.'
-  : 'Drag over free time to book it. Shaded days cannot be booked. Times are in Casablanca time.';
+  ? 'Use the arrows to see other weeks. Times are Casablanca time.'
+  : 'Drag over a free time to book it. You can book from tomorrow on. Times are Casablanca time.';
 
 const toPixels = minutes => minutes / SLOT_MINUTES * SLOT_HEIGHT;
 
@@ -28,7 +28,7 @@ export function renderCalendar(main, state) {
   setContent(main, html`
     ${pageIntro('Room calendar')}
     <div id="calendar-notice"></div>
-    <section class="panel calendar-panel">
+    <section class="calendar-panel">
       <div class="calendar-head">
         ${IS_STAFF_PORTAL
           ? studentSearch(state)
@@ -49,7 +49,7 @@ export function updateCalendar({ me, now, week, bookings, mine, records, filters
   const found = IS_STAFF_PORTAL ? findStudentBookings(records, filters.student) : [];
   const shown = IS_STAFF_PORTAL ? bookingsInWeek(found, week) : bookings;
   setContent(byId('calendar-notice'), html`${!me.approved && html`
-    <div class="banner">Your Intra login is awaiting Bocal approval. You can browse the schedule while you wait.</div>`}`);
+    <div class="banner">Bocal has not approved your account yet. You can look at the calendar until then.</div>`}`);
   setContent(byId('calendar-week'), formatWeek(week));
   setContent(byId('calendar-controls'), weekControls(week, now));
   setContent(byId('search-results'), html`${filters.student.trim() && searchResults(found, week)}`);
@@ -71,9 +71,9 @@ export function scrollToBooking({ day, start }) {
 
 const studentButtons = html`
   <div class="calendar-actions">
-    <button type="button" class="primary" data-action="reserve">Reserve the room</button>
+    <button type="button" class="primary" data-action="reserve">Book the room</button>
     ${DISCORD_APP_ID && html`
-      <button type="button" class="secondary" data-action="show-discord">${icon('chat')}Add to Discord</button>`}
+      <button type="button" class="secondary" data-action="show-discord">Add to Discord</button>`}
   </div>`;
 
 const uniqueLogins = rows => [...new Set(rows.map(intraLogin))].sort();
@@ -86,10 +86,10 @@ const studentSearch = ({ records, filters }) => html`
 /** Every reservation of one student, in any week, or advice on narrowing the search. */
 function searchResults(found, week) {
   const logins = uniqueLogins(found);
-  if (!logins.length) return html`<span>No reservations found.</span>`;
+  if (!logins.length) return html`<span>No bookings found.</span>`;
   if (logins.length > 1) return html`<span>${logins.length} students match. Type the full login to see one.</span>`;
   return html`
-    <span>${logins[0]}: ${found.length} ${found.length === 1 ? 'reservation' : 'reservations'}</span>
+    <span>${logins[0]}: ${found.length} ${found.length === 1 ? 'booking' : 'bookings'}</span>
     ${found.map(({ day, start, end }) => html`
       <button type="button" class="result" data-action="show-booking" data-day="${day}" data-start="${start}"
         ${weekStart(day) === week && html`aria-current="true"`}>
@@ -132,15 +132,15 @@ function dayColumn(day, booked, mine, now) {
 
 function bookingBlock(booking, mine, now) {
   if (IS_STAFF_PORTAL) return block(booking, 'res', booking.login);
-  if (!booking.own_id) return block(booking, 'res', 'Reserved');
+  if (!booking.own_id) return block(booking, 'res', 'Taken');
   const reservation = mine.find(({ id }) => id === booking.own_id);
   const canCancel = reservation && isCancellable(reservation, now);
-  return block(booking, 'own', 'My reservation', canCancel && cancelCross(reservation));
+  return block(booking, 'own', 'My booking', canCancel && cancelCross(reservation));
 }
 
 const cancelCross = ({ id, day, start, end }) => html`
-  <button type="button" class="slot-x" data-action="confirm-cancel" data-id="${id}" title="Cancel reservation"
-    aria-label="Cancel reservation ${day} ${formatClock(start)} to ${formatClock(end)}">${icon('close')}</button>`;
+  <button type="button" class="slot-x" data-action="confirm-cancel" data-id="${id}" title="Cancel booking"
+    aria-label="Cancel booking ${day} ${formatClock(start)} to ${formatClock(end)}">${icon('close')}</button>`;
 
 /** `type` is 'open', 'res' (someone else's) or 'own'. */
 function block({ start, end }, type, label, action) {

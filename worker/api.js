@@ -25,7 +25,7 @@ const ROUTES = {
 
 export async function handleApi(req, env, url) {
   const user = await identify(req, env);
-  if (!user) return fail('Sign in to continue.', 401);
+  if (!user) return fail('You need to sign in first.', 401);
   if (isRateLimited(`api:${user.uid}`, MAX_REQUESTS_PER_MINUTE)) return tooManyRequests();
   if (req.method !== 'GET' && req.method !== 'POST') return fail('Method not allowed', 405);
 
@@ -59,9 +59,9 @@ async function findProfile({ first }, uid) {
 /** An error response when the caller may not use the route, otherwise null. */
 function checkAccess(access, { env, me, isStaff, provider }) {
   if (access === 'signed-in') return null;
-  if (access === 'staff') return isStaff ? null : fail('Staff access required.', 403);
+  if (access === 'staff') return isStaff ? null : fail('Only staff can see this.', 403);
   if (access === 'approved' && !me?.approved) {
-    return fail('Staff must approve your account first.', 403);
+    return fail('Bocal has to approve your account first.', 403);
   }
   if (isIntraConfigured(env) && provider === 'platform' && !isStaff) {
     return fail('Students must sign in through 42 Intra.', 403);
@@ -117,29 +117,29 @@ async function book({ env, body, me, uid, provider, first, run, now, timestamp }
     return fail('Sign in with 42 Intra to reserve the room.', 403);
   }
   const { day, start, end } = body;
-  if (!isValidRange(day, start, end)) return fail('Choose a valid 15-minute time range.');
+  if (!isValidRange(day, start, end)) return fail('Pick a start and an end in steps of 15 minutes.');
   const dayError = bookableDayError(day, now);
   if (dayError) return fail(dayError);
-  if (body.agree !== true) return fail('Accept the room rules before booking.');
+  if (body.agree !== true) return fail('Tick the room rules before you book.');
 
   const id = crypto.randomUUID();
   const problem = await insertBooking({ first, run }, { id, uid, day, start, end, createdAt: timestamp });
   if (problem === 'limit') return fail(LIMIT_MESSAGE, 429);
-  if (problem) return fail('This range is no longer available. Please select another time.', 409);
+  if (problem) return fail('Someone already booked that time. Pick another one.', 409);
   await sendStaffNotice(env, { day, start, end });
   return json({ ok: true, id });
 }
 
 async function cancel({ body, uid, isStaff, first, run, now, timestamp }) {
-  if (typeof body.id !== 'string') return fail('Reservation not found.', 404);
+  if (typeof body.id !== 'string') return fail('We could not find that booking.', 404);
   const reservation = await first('SELECT id, uid, day, start, cancelled_at FROM reservations WHERE id = ?', body.id);
-  if (!reservation || (reservation.uid !== uid && !isStaff)) return fail('Reservation not found.', 404);
-  if (reservation.cancelled_at) return fail('Reservation is cancelled.');
+  if (!reservation || (reservation.uid !== uid && !isStaff)) return fail('We could not find that booking.', 404);
+  if (reservation.cancelled_at) return fail('This booking is already cancelled.');
   if (!isCancellable(reservation, now)) {
-    return fail('A reservation can only be cancelled before it starts.');
+    return fail('You can only cancel before the booking starts.');
   }
   const cancelled = await cancelBooking(run, {
     id: reservation.id, cancelledBy: uid, cancelledAt: timestamp
   });
-  return cancelled ? json({ ok: true }) : fail('This reservation has just changed. Refresh and try again.', 409);
+  return cancelled ? json({ ok: true }) : fail('This booking just changed. Reload the page and try again.', 409);
 }

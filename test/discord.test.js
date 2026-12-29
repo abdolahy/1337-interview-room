@@ -41,7 +41,7 @@ test('commands need the approved role, server and channel', async t => {
     { member: { ...MEMBER, roles: [] } }, { guild_id: 'elsewhere' }, { channel_id: 'elsewhere' }
   ];
   for (const place of wrongPlaces) {
-    assert.match((await site.reserve(request(TOMORROW), place)).content, /approved student role/);
+    assert.match((await site.reserve(request(TOMORROW), place)).content, /student role/);
   }
   assert.equal(countRows(site, 'demo_reservations'), 0);
 });
@@ -50,14 +50,14 @@ test('a reservation gets a private confirmation and is stored', async t => {
   const site = createDiscordSite(t);
   const reply = await site.reserve(request(TOMORROW));
   assert.equal(reply.flags, 64);
-  assert.match(reply.content, /^Reserved: 2026-06-16 16:00–17:00/);
+  assert.match(reply.content, /^Booked: 2026-06-16 16:00–17:00/);
   assert.equal(countRows(site, 'demo_reservations'), 1);
   assert.equal(countRows(site, 'reservations'), 0);
 });
 
 test('Discord applies the advance-notice and duration rules', async t => {
   const site = createDiscordSite(t);
-  assert.match((await site.reserve(request(TODAY))).content, /at least one calendar day/);
+  assert.match((await site.reserve(request(TODAY))).content, /at least a day/);
   const mismatch = await site.reserve(request(TOMORROW, { duration: '30 min' }));
   assert.match(mismatch.content, /duration/);
 });
@@ -65,21 +65,21 @@ test('Discord applies the advance-notice and duration rules', async t => {
 test('an overlapping reservation is rejected', async t => {
   const site = createDiscordSite(t);
   await site.reserve(request(TOMORROW));
-  assert.match((await site.reserve(request(TOMORROW))).content, /unavailable/);
+  assert.match((await site.reserve(request(TOMORROW))).content, /already booked/);
 });
 
 test('website and Discord bookings share one calendar', async t => {
   const site = createDiscordSite(t);
   addProfile(site, { uid: 'web' });
   addReservation(site, { id: 'web', uid: 'web', day: TOMORROW, start: 16 * 60, end: 17 * 60 });
-  assert.match((await site.reserve(request(TOMORROW))).content, /unavailable/);
+  assert.match((await site.reserve(request(TOMORROW))).content, /already booked/);
 });
 
 test('a submission that Discord delivers twice is booked once', async t => {
   const site = createDiscordSite(t);
   const id = '333333333333333333';
   await site.reserve(request(TOMORROW), { id });
-  assert.match((await site.reserve(request(TOMORROW), { id })).content, /^Reserved/);
+  assert.match((await site.reserve(request(TOMORROW), { id })).content, /^Booked/);
   assert.equal(countRows(site, 'demo_reservations'), 1);
 });
 
@@ -88,11 +88,11 @@ test('a wrong login can be corrected after cancelling, or when nothing was booke
   addProfile(site, { uid: 'web' });
   addReservation(site, { id: 'web', uid: 'web', day: TOMORROW, start: 13 * 60, end: 14 * 60 });
   const taken = await site.reserve(request(TOMORROW, { login: 'typo', range: '1pm -> 2pm' }));
-  assert.match(taken.content, /unavailable/);
+  assert.match(taken.content, /already booked/);
 
-  assert.match((await site.reserve(request(TOMORROW))).content, /^Reserved/);
+  assert.match((await site.reserve(request(TOMORROW))).content, /^Booked/);
   await site.command('room-cancel');
-  assert.match((await site.reserve(request(TOMORROW, { login: 'rightlogin' }))).content, /^Reserved/);
+  assert.match((await site.reserve(request(TOMORROW, { login: 'rightlogin' }))).content, /^Booked/);
   assert.equal(site.sqlite.prepare("SELECT intra_login FROM profiles WHERE uid <> 'web'").get().intra_login, 'rightlogin');
 });
 
@@ -123,14 +123,14 @@ test('cancelling needs no reference and removes the reminder', async t => {
   const site = createDiscordSite(t);
   await site.reserve(request(TOMORROW));
   const byStranger = await site.command('room-cancel', { member: STRANGER });
-  assert.match(byStranger.content, /no upcoming reservation/);
+  assert.match(byStranger.content, /no upcoming booking/);
   assert.equal(findBooking(site).cancelled_at, null);
 
   const reply = await site.command('room-cancel');
-  assert.equal(reply.content, 'Cancelled your reservation on 2026-06-16, 16:00–17:00.');
+  assert.equal(reply.content, 'Cancelled your booking on 2026-06-16, 16:00–17:00.');
   assert.ok(findBooking(site).cancelled_at);
   assert.equal(countRows(site, 'demo_discord_reminders'), 0);
-  assert.match((await site.command('room-cancel')).content, /no upcoming reservation/);
+  assert.match((await site.command('room-cancel')).content, /no upcoming booking/);
 });
 
 test('cancelling takes the reservation made last, not the latest day', async t => {
@@ -146,7 +146,7 @@ test('a reservation that has started can no longer be cancelled', async t => {
   const site = createDiscordSite(t);
   await site.reserve(request(TOMORROW));
   setCampusTime(t, TOMORROW, 16 * 60);
-  assert.match((await site.command('room-cancel')).content, /no upcoming reservation/);
+  assert.match((await site.command('room-cancel')).content, /no upcoming booking/);
   assert.equal(findBooking(site).cancelled_at, null);
 });
 
@@ -157,9 +157,9 @@ test('no reply contains a booking reference', async t => {
 
 test('the student learns whether Discord will deliver the reminder', async t => {
   const site = createDiscordSite(t);
-  assert.match((await site.reserve(request(TOMORROW))).content, /will remind you by direct message 30 minutes before/);
+  assert.match((await site.reserve(request(TOMORROW))).content, /will message you 30 minutes before/);
   t.mock.method(globalThis, 'fetch', async url =>
     Response.json({ id: '444444444444444444' }, { status: url.endsWith('/messages') ? 403 : 200 }));
   const refused = await site.reserve(request('2026-06-17'));
-  assert.match(refused.content, /^Reserved.*\nDiscord does not let the bot message you/);
+  assert.match(refused.content, /^Booked.*\nDiscord does not let me message you/);
 });
