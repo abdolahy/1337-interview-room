@@ -71,17 +71,20 @@ function askPassword(outgoing, status, next, problem = '') {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>1337 Interview Rooms</title>
   <style>
+    :root { color-scheme: dark; }
     body { display: grid; place-items: center; min-height: 100vh; margin: 0; padding: 16px; box-sizing: border-box;
-      background: #292d39; color: #292d39; font: 14px Futura, "Century Gothic", system-ui, sans-serif; }
-    form { width: min(100%, 330px); padding: 34px 32px 28px; box-sizing: border-box; border-radius: 4px; background: #fff; text-align: center; }
-    b { font-size: 34px; }
-    h1 { margin: 14px 0 2px; font-size: 18px; font-weight: 500; }
-    p { margin: 0; color: #666b78; }
-    [role=alert] { margin-top: 16px; color: #b3363e; }
-    label { display: block; margin: 22px 0 6px; text-align: left; }
-    input, button { width: 100%; height: 40px; box-sizing: border-box; border: 1px solid #c9ccd3; border-radius: 0; font: inherit; }
-    input { padding: 0 10px; font-size: 16px; }
-    button { margin-top: 12px; border: 0; background: #1f7f82; color: #fff; text-transform: uppercase; cursor: pointer; }
+      font-family: Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px;
+      background: radial-gradient(ellipse 900px 420px at 50% 0, #4f46e540, transparent) no-repeat #050a18; color: #f1f4fb; }
+    form { width: min(100%, 380px); padding: 36px 34px 30px; box-sizing: border-box; border: 1px solid #ffffff1f; border-radius: 24px; background: #0a1224; text-align: center; }
+    b { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 30px; }
+    h1 { margin: 18px 0 10px; background: linear-gradient(135deg, #818cf8, #c084fc 40%, #f0abfc); background-clip: text; color: transparent; font-size: 38px; font-weight: 800; letter-spacing: -.03em; line-height: 1.2; }
+    p { margin: 0; color: #98a2b8; }
+    [role=alert] { margin-top: 16px; color: #ff9fa8; }
+    label { display: block; margin: 24px 0 6px; font-weight: 600; text-align: left; }
+    input, button { width: 100%; height: 46px; box-sizing: border-box; border: 1px solid #ffffff2e; border-radius: 12px; font: inherit; }
+    input { padding: 0 14px; background: #ffffff0f; color: inherit; font-size: 16px; }
+    button { margin-top: 12px; border: 0; border-radius: 32px; background: linear-gradient(135deg, #5558e8, #7c4fe8); color: #fff; font-weight: 600; cursor: pointer; }
+    :focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
   </style>
 </head>
 <body>
