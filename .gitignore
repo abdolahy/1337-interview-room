@@ -7,4 +7,4 @@ dist/
 .DS_Store
 *.tar.gz
 
-worker/page.generated.js
+worker/assets.generated.js
