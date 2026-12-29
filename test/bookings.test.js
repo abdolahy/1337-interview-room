@@ -100,6 +100,24 @@ test('the calendar covers seven days and needs a valid first day', async t => {
   assert.equal((await site.get('/api/calendar?from=soon', student)).status, 400);
 });
 
+test('the calendar leaves out bookings that have ended, which staff still see', async t => {
+  const site = createBookingSite(t); // it is noon on TODAY
+  const add = (id, uid, day, start, end) => addReservation(site, { id, uid, day, start, end });
+  add('last-week', 'other', '2026-06-08', 600, 645);
+  add('yesterday', 'student', '2026-06-14', 600, 645);
+  add('just-ended', 'other', TODAY, 660, 720);
+  add('running', 'other', TODAY, 720 - 15, 735);
+  add('later', 'student', TODAY, 900, 945);
+  const startsFrom = async day =>
+    (await (await site.get(`/api/calendar?from=${day}`, student)).json()).rows.map(row => row.start);
+  assert.deepEqual(await startsFrom('2026-06-08'), []);
+  assert.deepEqual(await startsFrom(TODAY), [705, 900]);
+
+  const mine = await (await site.get('/api/mine', student)).json();
+  assert.ok(mine.rows.some(row => row.id === 'yesterday'));
+  assert.equal((await (await site.get('/api/staff', staff)).json()).rows.length, 5);
+});
+
 test('students see only their own bookings in their list', async t => {
   const site = createBookingSite(t);
   const id = await site.bookId(student);

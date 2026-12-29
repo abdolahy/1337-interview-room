@@ -52,7 +52,7 @@ The browser asks the server for data and draws the page. The browser hides actio
 | Route | Who | Purpose |
 | --- | --- | --- |
 | `GET /api/session` | Signed in | Current account and campus time |
-| `GET /api/calendar?from=YYYY-MM-DD` | Signed in | Seven days of booked times, without names |
+| `GET /api/calendar?from=YYYY-MM-DD` | Signed in | Booked times in seven days, without names or bookings that have ended |
 | `GET /api/mine` | Signed in | The caller's own bookings |
 | `POST /api/book` | Approved student | Reserve a time |
 | `POST /api/cancel` | Owner or staff | Cancel a booking |

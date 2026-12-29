@@ -73,16 +73,20 @@ function getSession({ me, provider, now }) {
   return json({ me, provider, today: now.day, minute: now.minute });
 }
 
-/** Other students' bookings expose times only: no identity or booking ID. */
-async function getCalendar({ url, uid, all }) {
+/**
+ * Bookings that have not ended. Other students' bookings expose times only: no identity
+ * or booking ID. Students find their own past bookings in getOwnBookings().
+ */
+async function getCalendar({ url, uid, now, all }) {
   const from = url.searchParams.get('from');
   if (!isValidDay(from)) return fail('Invalid week');
   const rows = await all(
     `SELECT day, start, end, CASE WHEN uid = ? THEN id END AS own_id
      FROM reservations
      WHERE day BETWEEN ? AND ? AND cancelled_at IS NULL
+       AND (day > ? OR (day = ? AND end > ?))
      ORDER BY day, start`,
-    uid, from, shiftDay(from, 6)
+    uid, from, shiftDay(from, 6), now.day, now.day, now.minute
   );
   return json({ rows });
 }
