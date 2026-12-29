@@ -21,6 +21,7 @@ The bot replies with a confirmation, or says which rule was not met. For example
 | Command | What it does |
 | --- | --- |
 | `/reserve` | Opens the reservation form |
+| `/room-connect` | Connects your 42 account with a code from the site |
 | `/room-cancel` | Cancels the upcoming booking you made last |
 
 The bot sends a direct message when you book and another 30 minutes before the interview. If Discord does not let it message you, the reply says so. No reminder is sent for a cancelled booking.
@@ -29,10 +30,10 @@ Command replies are private. In a server, a written message and its reply are vi
 
 ## Limits to know
 
-- **Logins are not verified.** Discord cannot confirm an Intra login, so staff records mark these bookings "Discord, unverified". Staff should check the student's identity at key collection.
-- A Discord account books under one login. To correct a wrong one, cancel its upcoming reservations with `/room-cancel` and book again. After an interview has taken place, the login can no longer change.
-- Discord bookings are not linked to the student's website account. Cancel them in Discord or ask staff.
-- Anyone who adds the app can book. Use the optional settings below to limit it to a server, channel or role.
+- **Test accounts:** Discord cannot confirm an Intra login, so staff records mark these bookings "Discord, unverified". A Discord account books under one login. To correct a wrong one, cancel its upcoming reservations with `/room-cancel` and book again. After an interview has taken place, the login can no longer change.
+  These bookings are not linked to the student's website account. Cancel them in Discord or ask staff.
+- **With [42 sign-in](../docs/TECHNICAL.md#42-sign-in):** students must connect their 42 account with `/room-connect` before they can book, so only 1337 students can. The login line is not needed, and their bookings also appear on the site.
+- With test accounts, anyone who adds the app can book. Use the optional settings below to limit it to a server, channel or role.
 - The bot is online only while the app is running.
 
 ## Setup

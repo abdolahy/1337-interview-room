@@ -54,6 +54,10 @@ When the optional [Discord bot](discord-app/README.md) is running, **Add to Disc
 3. Type a login in **Search for a student** to see only that student's reservations. The calendar moves to the nearest one, and the others are listed above it.
 4. Choose **Records** in the menu for a list of all bookings, including cancelled ones. Search or filter it, or choose **Export CSV** to download it.
 
+### With real 42 accounts
+
+By default the app uses test accounts. To let only 1337 students and staff sign in, follow [42 sign-in](docs/TECHNICAL.md#42-sign-in).
+
 ### Install it as an app
 
 In Chrome or Edge, choose **Install app** in the menu. In Safari on a Mac, use **File > Add to Dock**. The site then opens in its own window from its own icon. Installing on a phone needs the site to be hosted online with HTTPS, so it does not work from `localhost` on another device.

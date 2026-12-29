@@ -15,7 +15,7 @@
 
 The project has **no npm dependencies**. `package.json` only defines commands and the Node.js version.
 
-42 Intra sign-in is written but not in use, because it needs an approved Intra application. The Discord bot runs only when its token is set. The automated tests simulate both services.
+42 Intra sign-in is used once an Intra application is set up (see [42 sign-in](#42-sign-in)). It has only been tested with a simulated Intra so far. The Discord bot runs only when its token is set. The automated tests simulate both services.
 
 ## How it fits together
 
@@ -56,6 +56,7 @@ The browser asks the server for data and draws the page. The browser hides actio
 | `GET /api/mine` | Signed in | The caller's own bookings |
 | `POST /api/book` | Approved student | Reserve a time |
 | `POST /api/cancel` | Owner or staff | Cancel a booking |
+| `POST /api/discord-code` | Student signed in with 42 | One-time code that connects a Discord account |
 | `GET /api/staff` | Staff | All bookings with logins, including cancelled ones |
 
 Errors are returned as `{ "error": "message" }` with a matching HTTP status.
@@ -67,6 +68,8 @@ Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 | `profiles` | Intra login, role and approval |
 | `reservations` | Day, start, end, who booked, when it was created, and when and by whom it was cancelled |
 | `intra_sessions` | A hash of each session token and its expiry |
+| `discord_links` | Which 42 account a Discord account belongs to. The Discord ID is a keyed hash |
+| `discord_link_codes` | A hash of each one-time code and its expiry |
 | `discord_reminders` | Encrypted Discord recipient, removed after delivery |
 
 Times are minutes since midnight and days are `YYYY-MM-DD`, always in campus time. Morocco has used GMT all year since September 2026, so the app uses GMT directly instead of relying on each computer's time zone data (see `shared/time.js`). Demo mode uses separate `demo_` tables for reservations and reminders. The app does not collect email addresses: Intra sends one at sign-in and it is ignored.
@@ -75,10 +78,24 @@ Reminders go out 30 minutes before an interview. Discord bookings get a direct m
 
 Locally, data is stored in `.data/`, which Git ignores.
 
+## 42 sign-in
+
+Only active students and staff of a 1337 campus can sign in. When Intra says which campus is someone's own, only that one counts. From Intra the app keeps the user ID, the login and whether the person is staff.
+
+1. Sign in to Intra and open [profile.intra.42.fr/oauth/applications/new](https://profile.intra.42.fr/oauth/applications/new).
+2. Enter a name, and this redirect URI: `http://localhost:3000/auth/42/callback`. Keep only the `public` scope.
+3. Copy the application's UID and secret into `.env` as `INTRA42_CLIENT_ID` and `INTRA42_CLIENT_SECRET`. Never share the secret. If Intra shows an expiry date for it, replace it before then.
+4. Run `npm start` and open [localhost:3000](http://localhost:3000). The address must match the redirect URI, so `127.0.0.1` does not work.
+
+To go back to the test accounts, empty the two values. Their bookings are kept apart from real ones. `INTRA42_CAMPUSES` limits sign-in to some 1337 campuses.
+
+To book from Discord, students first connect their account. They sign in on the site, get a code there and send it with `/room-connect`. It works once, for 10 minutes. The connection lasts 90 days, so people who leave 1337 lose access. Run `npm run discord:register` once to add that command.
+
 ## Security and privacy
 
 - Overlaps are checked and saved in one database statement, so two simultaneous requests cannot both succeed.
 - With 42 Intra, the role comes from Intra's staff flag and campus list, never from what the user selects.
+- A Discord account books only as the 42 account that got the code. The code starts on the site, so nobody can trick a student by sending a prepared link.
 - Sessions last 12 hours in cookies that page scripts cannot read. The database holds only a hash of the token.
 - Student and staff sessions are separate: one does not open the other's page.
 - Requests that change data must come from the site itself.
@@ -101,7 +118,7 @@ The tests run the real server code against a temporary in-memory database. They 
 ## Before a real deployment
 
 1. Get Bocal's approval.
-2. Register a 42 Intra application and set the variables in `.env.example`, with `DEMO_MODE` unset.
+2. Set up [42 sign-in](#42-sign-in) with the site's own redirect URI, `https://<host>/auth/42/callback`, and leave `DEMO_MODE` unset.
 3. Check the sign-in callback, and the staff and campus checks, with real test accounts.
 4. Apply the migrations in `drizzle/` to the production database.
 5. Leave `TRUST_PLATFORM_SIGN_IN` unset. Set it only if the host has its own sign-in gate and replaces any `oai-authenticated-*` headers sent by browsers.
