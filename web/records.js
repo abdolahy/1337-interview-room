@@ -21,7 +21,7 @@ export function renderRecords(main, state) {
     ${pageIntro('Reservation records')}
     <section class="panel records-panel">
       <div class="card-head">
-        <h2>Who booked and when</h2>
+        <h2>Reservation records</h2>
         <button type="button" class="secondary" data-action="export-csv">Export CSV</button>
       </div>
       <div class="filter-row">

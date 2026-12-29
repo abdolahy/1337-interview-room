@@ -1,4 +1,4 @@
-// The page header: navigation and account menu.
+// The page frame: side navigation and account menu.
 
 import { IS_STAFF_PORTAL } from './config.js';
 import { byId, setContent } from './dom.js';
@@ -13,8 +13,9 @@ const PAGES = [
     : { view: 'mine', icon: 'clock', label: 'My bookings' }
 ];
 
+/** Wide screens show the icon alone, so the label is also the tooltip. */
 const navButton = (iconName, label, attributes) => html`
-  <button type="button" ${attributes}>
+  <button type="button" title="${label}" ${attributes}>
     ${icon(iconName)}
     <span>${label}</span>
   </button>`;

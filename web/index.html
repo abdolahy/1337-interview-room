@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>1337 Interview Rooms</title>
-  <meta name="theme-color" content="#050a18">
+  <meta name="theme-color" content="#292d39">
   <meta name="apple-mobile-web-app-title" content="1337 Rooms">
   <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
   <link rel="icon" href="/assets/icons/icon-192.png">
@@ -15,8 +15,7 @@
 </head>
 <body class="signed-out">
   <header>
-    <a class="logo" href="/" aria-label="1337 Interview Rooms home"><b>1337</b><span>Interview room</span></a>
-    <nav class="nav" id="nav" aria-label="Pages"></nav>
+    <div class="room-name"><strong>Interview room</strong><span>Working Space · Opposite C4</span></div>
     <div class="head-right">
       <button type="button" class="theme-toggle" data-action="toggle-theme" aria-label="Switch color theme" title="Switch color theme"></button>
       <button type="button" class="rules-trigger" data-action="show-rules" aria-label="Room rules" title="Room rules"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.5M12 7.5v.01"/></svg></button>
@@ -24,6 +23,10 @@
     </div>
   </header>
   <div class="layout">
+    <aside>
+      <a class="logo" href="/" aria-label="1337 Interview Rooms home">1337</a>
+      <nav class="nav" id="nav" aria-label="Pages"></nav>
+    </aside>
     <main class="main" id="main"><div class="loader">Loading room calendar…</div></main>
   </div>
   <dialog id="dialog" aria-labelledby="dialog-heading"><div class="dialog-body" id="dialog-body"></div></dialog>
