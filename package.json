@@ -10,6 +10,8 @@
     "build": "node scripts/build.mjs",
     "prestart": "npm run build",
     "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/local-server.mjs",
+    "prehost": "npm run build",
+    "host": "node --disable-warning=ExperimentalWarning scripts/hosted-server.mjs",
     "pretest": "npm run build",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
     "reset": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/reset.mjs",

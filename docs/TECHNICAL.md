@@ -88,7 +88,7 @@ Locally, data is stored in `.data/`, which Git ignores.
 - Request bodies over 10 KB are refused. An account can send 300 requests a minute, or 10 on Discord. These counts are kept in memory by each server instance.
 - The hosting platform's sign-in headers are ignored unless `TRUST_PLATFORM_SIGN_IN=1` is set, because a browser could forge them. The local server sets it and replaces the headers itself.
 - Discord user IDs are stored only as a keyed hash or encrypted.
-- The local server accepts connections from the same computer only and **must not be exposed to a network**, because it simulates the sign-in gate.
+- The local server accepts connections from the same computer only and **must not be exposed to a network**, because it simulates the sign-in gate. [The hosted test version](HOSTING.md) puts a shared password in front of it.
 
 ## Tests
 

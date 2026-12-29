@@ -76,4 +76,5 @@ To start again with fresh sample data, stop the server and run `npm run reset`.
 ## Documentation
 
 - [Technical guide](docs/TECHNICAL.md): technologies, structure, data, security, tests and deployment
+- [Hosting a test version](docs/HOSTING.md): settings, disk and password
 - [Discord integration](discord-app/README.md): how to book from Discord and set up the bot
