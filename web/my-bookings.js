@@ -7,28 +7,16 @@ import { html } from './html.js';
 const byTime = (a, b) => a.day.localeCompare(b.day) || a.start - b.start;
 
 export function renderMyBookings(main, { mine, now }) {
-  const isUpcoming = booking => !booking.cancelled_at && !hasEnded(booking, now);
-  const upcoming = mine.filter(isUpcoming).sort(byTime);
-  const history = mine.filter(booking => !isUpcoming(booking)).sort((a, b) => byTime(b, a));
-  const cards = bookings => html`
-    <div class="record-list">${bookings.map(booking => bookingCard(booking, now))}</div>`;
-
+  // The server leaves out ended bookings, but one can end while the page is open.
+  const upcoming = mine.filter(booking => !hasEnded(booking, now)).sort(byTime);
   setContent(main, html`
     ${pageIntro('My bookings')}
-    <div class="columns">
-      <section class="panel records-panel">
-        <h2>Upcoming bookings</h2>
-        ${upcoming.length
-          ? cards(upcoming)
-          : emptyState('No upcoming bookings', 'Select available time on the calendar.')}
-      </section>
-      <section class="panel records-panel">
-        <h2>Reservation history</h2>
-        ${history.length
-          ? cards(history)
-          : emptyState('No previous bookings', 'Completed and cancelled bookings will appear here.')}
-      </section>
-    </div>`);
+    <section class="panel records-panel">
+      <h2>Upcoming bookings</h2>
+      ${upcoming.length
+        ? html`<div class="record-list">${upcoming.map(booking => bookingCard(booking, now))}</div>`
+        : emptyState('No upcoming bookings', 'Select available time on the calendar.')}
+    </section>`);
 }
 
 // An agenda row as on the Intra: a solid date block, then the details.

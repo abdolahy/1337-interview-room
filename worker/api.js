@@ -73,29 +73,27 @@ function getSession({ me, provider, now }) {
   return json({ me, provider, today: now.day, minute: now.minute });
 }
 
-/**
- * Bookings that have not ended. Other students' bookings expose times only: no identity
- * or booking ID. Students find their own past bookings in getOwnBookings().
- */
+// Students see only active bookings that have not ended. Staff see all, in getRecords().
+const UPCOMING = 'cancelled_at IS NULL AND (day > ? OR (day = ? AND end > ?))';
+
+/** Other students' bookings expose times only: no identity or booking ID. */
 async function getCalendar({ url, uid, now, all }) {
   const from = url.searchParams.get('from');
   if (!isValidDay(from)) return fail('Invalid week');
   const rows = await all(
     `SELECT day, start, end, CASE WHEN uid = ? THEN id END AS own_id
-     FROM reservations
-     WHERE day BETWEEN ? AND ? AND cancelled_at IS NULL
-       AND (day > ? OR (day = ? AND end > ?))
+     FROM reservations WHERE day BETWEEN ? AND ? AND ${UPCOMING}
      ORDER BY day, start`,
     uid, from, shiftDay(from, 6), now.day, now.day, now.minute
   );
   return json({ rows });
 }
 
-async function getOwnBookings({ uid, all }) {
+async function getOwnBookings({ uid, now, all }) {
   const rows = await all(
     `SELECT id, day, start, end, created_at, cancelled_at
-     FROM reservations WHERE uid = ? ORDER BY day DESC, start DESC`,
-    uid
+     FROM reservations WHERE uid = ? AND ${UPCOMING} ORDER BY day, start`,
+    uid, now.day, now.day, now.minute
   );
   return json({ rows });
 }
