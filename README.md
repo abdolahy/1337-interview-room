@@ -18,7 +18,7 @@ Open http://localhost:3000. The server binds only to the loopback interface and 
 - **Student:** click “Sign in as teststudent”. Drag through green availability to select a range and confirm.
 - **Staff:** open http://localhost:3000/staff and click “Sign in as teststaff”. Open or close slots and inspect reservation records.
 
-The first local startup adds a fictional sample reservation and open availability for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
+The first local startup adds a fictional sample reservation and open availability for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. The × controls cancel your own future reservation or, in the staff portal, close open time and cancel eligible bookings. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
 
 ## Rules and security
 
