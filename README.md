@@ -32,6 +32,7 @@ On a Mac you can double-click `Start.command` instead of steps 2 and 3.
 | `npm start` | Builds and starts the app |
 | `PORT=3001 npm start` | Uses another port if 3000 is taken (macOS and Linux) |
 | `npm test` | Runs the automated tests |
+| `npm run intra:setup` | Sets up optional [42 sign-in](docs/TECHNICAL.md#42-sign-in) |
 | `npm run discord:setup` | Sets up the optional [Discord bot](discord-app/README.md) |
 | `npm run reset` | Deletes the local review data. Stop the app first |
 

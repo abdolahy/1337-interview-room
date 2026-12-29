@@ -84,7 +84,7 @@ Only active students and staff of a 1337 campus can sign in. When Intra says whi
 
 1. Sign in to Intra and open [profile.intra.42.fr/oauth/applications/new](https://profile.intra.42.fr/oauth/applications/new).
 2. Enter a name, and this redirect URI: `http://localhost:3000/auth/42/callback`. Keep only the `public` scope.
-3. Copy the application's UID and secret into `.env` as `INTRA42_CLIENT_ID` and `INTRA42_CLIENT_SECRET`. Never share the secret. If Intra shows an expiry date for it, replace it before then.
+3. Run `npm run intra:setup` and paste the application's UID and secret when asked. It checks them with 42 and saves them in `.env`, which Git ignores. Never share the secret. If Intra shows an expiry date for it, replace it before then.
 4. Run `npm start` and open [localhost:3000](http://localhost:3000). The address must match the redirect URI, so `127.0.0.1` does not work.
 
 To go back to the test accounts, empty the two values. Their bookings are kept apart from real ones. `INTRA42_CAMPUSES` limits sign-in to some 1337 campuses.
