@@ -7,10 +7,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { deleteDatabase, openDatabase } from '../scripts/lib/database.mjs';
-import { campusInstant, seedDemoData } from '../scripts/lib/demo-data.mjs';
+import { seedDemoData } from '../scripts/lib/demo-data.mjs';
 import { REVIEWER_EMAIL, createReviewServer } from '../scripts/lib/review-server.mjs';
 import {
-  DEMO_ENV, NOON, TODAY, TOMORROW, addProfile, addReservation, countRows, createSite
+  DEMO_ENV, TODAY, TOMORROW, addProfile, addReservation, countRows, createSite
 } from './helpers.js';
 
 function temporaryDatabase(t) {
@@ -91,14 +91,12 @@ test('adding sample data twice changes nothing', async t => {
   assert.deepEqual(findBookings(site), before);
 });
 
-test('upcoming samples are added again once they have passed', async t => {
+test('samples that were cleared do not come back', async t => {
   const site = createSite(t, DEMO_ENV);
   await seedDemoData(site.env);
-  const before = findBookings(site).length;
-  await seedDemoData(site.env, campusInstant('2026-06-25', NOON));
-  const bookings = findBookings(site);
-  assert.equal(bookings.length, before + 4);
-  assert.ok(bookings.some(booking => booking.day > '2026-06-25'));
+  site.sqlite.exec('DELETE FROM demo_reservations');
+  await seedDemoData(site.env);
+  assert.equal(findBookings(site).length, 0);
 });
 
 test('sample bookings never overlap existing bookings', async t => {

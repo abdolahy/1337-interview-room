@@ -102,12 +102,12 @@ describe('staff records', () => {
 
   test('of a complete login leave out longer logins but include Discord bookings', () => {
     const similar = [
-      record('web', '2026-06-16', { login: 'aogbi' }),
-      record('discord', '2026-06-16', { login: 'aogbi (Discord, unverified)' }),
-      record('longer', '2026-06-16', { login: 'aogbi2' })
+      record('web', '2026-06-16', { login: 'samplelogin' }),
+      record('discord', '2026-06-16', { login: 'samplelogin (Discord, unverified)' }),
+      record('longer', '2026-06-16', { login: 'samplelogin2' })
     ];
-    assert.deepEqual(findStudentBookings(similar, 'aogbi').map(row => row.id), ['web', 'discord']);
-    assert.equal(findStudentBookings(similar, 'aogb').length, 3);
+    assert.deepEqual(findStudentBookings(similar, 'samplelogin').map(row => row.id), ['web', 'discord']);
+    assert.equal(findStudentBookings(similar, 'samplelog').length, 3);
   });
 
   test('of a student lead to the next one, or the latest when all have passed', () => {

@@ -21,17 +21,14 @@ const PROFILES = [
 ];
 
 // `daysFromNow` counts from the day the sample is added.
-const PAST = [
+const SAMPLES = [
   { uid: TEST_STUDENT, daysFromNow: -5, start: 13 * 60, end: 13 * 60 + 30 },
   { uid: CANDIDATE, daysFromNow: -4, start: 11 * 60, end: 12 * 60 },
   { uid: VISITOR, daysFromNow: -4, start: 15 * 60, end: 15 * 60 + 45 },
   { uid: STUDENT, daysFromNow: -3, start: 10 * 60, end: 10 * 60 + 45 },
   { uid: CANDIDATE, daysFromNow: -2, start: 14 * 60, end: 15 * 60 },
   { uid: STUDENT, daysFromNow: -1, start: 9 * 60 + 30, end: 10 * 60, isCancelled: true },
-  { uid: VISITOR, daysFromNow: -1, start: 16 * 60, end: 16 * 60 + 30 }
-];
-
-const UPCOMING = [
+  { uid: VISITOR, daysFromNow: -1, start: 16 * 60, end: 16 * 60 + 30 },
   { uid: CANDIDATE, daysFromNow: 0, start: 14 * 60, end: 14 * 60 + 45 },
   { uid: STUDENT, daysFromNow: 1, start: 10 * 60, end: 10 * 60 + 45 },
   { uid: CANDIDATE, daysFromNow: 1, start: 15 * 60, end: 16 * 60 },
@@ -47,19 +44,15 @@ export function campusInstant(day, minute) {
 }
 
 /**
- * Safe on every start. Past samples are added once, and upcoming ones again when
- * none are left. A sample never overlaps another booking.
+ * Fills a new database, once: samples that were cleared do not come back at the next
+ * start. A sample never overlaps another booking.
  */
 export async function seedDemoData(env, date = new Date()) {
   if (!isDemo(env)) throw new Error('Sample data is only for demo mode.');
   const db = queries(env);
-  const today = campusNow(date).day;
+  if (await db.first('SELECT uid FROM profiles WHERE uid = ?', STAFF)) return;
   await addProfiles(db, date);
-
-  const hasSampleAfter = day =>
-    db.first("SELECT id FROM reservations WHERE id LIKE 'sample-%' AND day > ? AND cancelled_at IS NULL", day);
-  if (!await hasSampleAfter('')) await addSamples(db, PAST, today);
-  if (!await hasSampleAfter(today)) await addSamples(db, UPCOMING, today);
+  await addSamples(db, SAMPLES, campusNow(date).day);
 }
 
 async function addProfiles({ run }, date) {
