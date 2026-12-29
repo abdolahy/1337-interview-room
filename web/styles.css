@@ -873,14 +873,6 @@ body.signed-out .main {
 
 /* ---------- Bookings & records ---------- */
 
-.columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
-  gap: 24px;
-  align-items: start;
-  min-height: 0;
-}
-
 .records-panel {
   display: flex;
   flex-direction: column;
@@ -1289,10 +1281,6 @@ dialog::backdrop {
 
   .calendar-grid {
     grid-template-columns: 68px repeat(7, minmax(96px, 1fr));
-  }
-
-  .columns {
-    gap: 12px;
   }
 
   .records-panel {

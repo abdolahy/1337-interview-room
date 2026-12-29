@@ -100,7 +100,7 @@ test('the calendar covers seven days and needs a valid first day', async t => {
   assert.equal((await site.get('/api/calendar?from=soon', student)).status, 400);
 });
 
-test('the calendar leaves out bookings that have ended, which staff still see', async t => {
+test('students see only bookings that have not ended, and staff see all', async t => {
   const site = createBookingSite(t); // it is noon on TODAY
   const add = (id, uid, day, start, end) => addReservation(site, { id, uid, day, start, end });
   add('last-week', 'other', '2026-06-08', 600, 645);
@@ -114,7 +114,7 @@ test('the calendar leaves out bookings that have ended, which staff still see', 
   assert.deepEqual(await startsFrom(TODAY), [705, 900]);
 
   const mine = await (await site.get('/api/mine', student)).json();
-  assert.ok(mine.rows.some(row => row.id === 'yesterday'));
+  assert.deepEqual(mine.rows.map(row => row.id), ['later']);
   assert.equal((await (await site.get('/api/staff', staff)).json()).rows.length, 5);
 });
 
