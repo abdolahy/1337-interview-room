@@ -71,6 +71,7 @@ To start again with fresh sample data, stop the server and run `npm run reset`.
 - Each booking appears on the staff page straight away, so Bocal needs no separate message.
 - Bookings open one year ahead. A student can hold 20 upcoming bookings, and make 30 in an hour, which only stops abuse.
 - A booking can be cancelled until it starts.
+- The student gets a reminder 30 minutes before. For bookings made on the site, the site must be open and notifications allowed.
 
 ## Documentation
 

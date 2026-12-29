@@ -1,16 +1,22 @@
+import { REMINDER_MINUTES } from '../../shared/rules.js';
 import { formatMinute, campusNow } from '../../shared/time.js';
 import { insertBooking, LIMIT_MESSAGE, queries } from '../bookings.js';
-import { areRemindersEnabled, isDiscordId } from './config.js';
+import { sendDirectMessage } from './client.js';
+import { isDiscordId } from './config.js';
 import { encryptRecipient, ownerUid } from './privacy.js';
 import { parseRequest } from './request-parser.js';
 import { sendStaffNotice } from './staff-notice.js';
 
+// Discord shows an error when a command is not answered within three seconds.
+const MAX_WAIT_MS = 1500;
+
 /**
  * Books the room from a written request and returns the answer for the student:
  * a confirmation, or the rule that was not met. `requestId` is the Discord ID of
- * the message or form, so one delivered twice is booked once.
+ * the message or form, so one delivered twice is booked once. `isDirectMessage` means
+ * that the student is already in a conversation with the bot.
  */
-export async function reserveFromText(env, { discordId, requestId, text }) {
+export async function reserveFromText(env, { discordId, requestId, text, isDirectMessage = false }) {
   const { first, run } = queries(env);
   const request = parseRequest(text, campusNow());
   if (request.error) return request.error;
@@ -25,26 +31,31 @@ export async function reserveFromText(env, { discordId, requestId, text }) {
   }
 
   const id = `discord-${requestId}`;
-  const remindersEnabled = areRemindersEnabled(env);
-  if (!await first('SELECT id FROM reservations WHERE id = ? AND uid = ?', id, uid)) {
-    const problem = await insertBooking({ first, run }, { id, uid, ...request, createdAt });
-    if (problem === 'limit') return LIMIT_MESSAGE;
-    if (problem) return 'That time is unavailable or already reserved. Choose another time.';
-    if (remindersEnabled) {
-      await run(
-        'INSERT OR IGNORE INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, ?, ?)',
-        id, await encryptRecipient(env, discordId), request.day, request.start
-      );
-    }
-    await sendStaffNotice(env, request);
-  }
+  const confirmation = `Reserved: ${request.day} ${formatMinute(request.start)}–${formatMinute(request.end)}.`;
+  if (await first('SELECT id FROM reservations WHERE id = ? AND uid = ?', id, uid)) return confirmation;
 
+  const problem = await insertBooking({ first, run }, { id, uid, ...request, createdAt });
+  if (problem === 'limit') return LIMIT_MESSAGE;
+  if (problem) return 'That time is unavailable or already reserved. Choose another time.';
+  await run(
+    'INSERT OR IGNORE INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, ?, ?)',
+    id, await encryptRecipient(env, discordId), request.day, request.start
+  );
+  await sendStaffNotice(env, request);
+
+  // This message also shows whether Discord will let the reminder through later.
+  const canRemind = isDirectMessage || await Promise.race([
+    sendDirectMessage(env, discordId,
+      `${confirmation} I will remind you here ${REMINDER_MINUTES} minutes before.`, `c${id.slice(-24)}`),
+    new Promise(resolve => setTimeout(resolve, MAX_WAIT_MS, true))
+  ]);
   return [
-    `Reserved: ${request.day} ${formatMinute(request.start)}–${formatMinute(request.end)}. Reference: ${id}`,
-    'Bocal sees it on the staff page.',
-    'Collect the key 30 minutes before and return it immediately afterward. ' + (remindersEnabled
-      ? 'A private DM reminder is scheduled one hour before your interview. Your encrypted delivery ID is removed afterward.'
-      : 'Private reminders are not enabled yet.')
+    confirmation,
+    canRemind
+      ? `The bot will remind you by direct message ${REMINDER_MINUTES} minutes before.`
+      : 'Discord does not let the bot message you, so you will not get a reminder. To get one next time, allow direct messages from the bot or join a server that has it.',
+    `Collect the key at Bocal from ${REMINDER_MINUTES} minutes before, and return it as soon as you finish.`,
+    'To cancel your last reservation, use /room-cancel.'
   ].join('\n');
 }
 

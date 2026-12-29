@@ -22,7 +22,7 @@ export async function answerMessage(env, message, botId) {
   }
   if (content.length > MAX_MESSAGE_LENGTH) return 'That message is too long for a reservation request.';
   try {
-    return await reserveFromText(env, { discordId: author.id, requestId: message.id, text: content });
+    return await reserveFromText(env, { discordId: author.id, requestId: message.id, text: content, isDirectMessage: !guildId });
   } catch {
     return 'The reservation service could not complete your request. Please try again or contact Bocal.';
   }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { hasEnded, hasStarted, isBookableDay, isCancellable, isValidRange } from '../shared/rules.js';
+import { hasEnded, hasStarted, isBookableDay, isCancellable, isReminderDue, isValidRange } from '../shared/rules.js';
 import { campusNow, formatMinute, isValidDay, shiftDay } from '../shared/time.js';
 
 const DAY = '2026-06-15';
@@ -62,4 +62,12 @@ test('a reservation can be cancelled until it starts', () => {
   assert.equal(isCancellable(reservation, at(599)), true);
   assert.equal(isCancellable(reservation, at(600)), false);
   assert.equal(isCancellable({ ...reservation, cancelled_at: 'noted' }, at(500)), false);
+});
+
+test('a reminder is due from 30 minutes before the start until the start', () => {
+  assert.deepEqual([569, 570, 599, 600].map(minute => isReminderDue(reservation, at(minute))), [false, true, true, false]);
+  const early = { ...reservation, start: 15, end: 60 };
+  assert.equal(isReminderDue(early, at(1424, '2026-06-14')), false);
+  assert.equal(isReminderDue(early, at(1425, '2026-06-14')), true);
+  assert.equal(isReminderDue(early, at(0)), true);
 });

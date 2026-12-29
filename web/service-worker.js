@@ -34,3 +34,10 @@ self.addEventListener('fetch', event => {
     headers: { 'content-type': 'text/html; charset=utf-8' }
   })));
 });
+
+// A reminder opens the site, or returns to it when it is already open.
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type: 'window' })
+    .then(([page]) => page ? page.focus() : self.clients.openWindow('/')));
+});

@@ -13,7 +13,7 @@ export function showDiscord() {
 4:00pm -> 5:00pm
 1hr
 30 dec</pre>
-    <p>The room rules are the same. To cancel, use <strong>/room-cancel</strong> in Discord.</p>
+    <p>The bot reminds you 30 minutes before. To cancel your last reservation, use <strong>/room-cancel</strong>.</p>
     <div class="dialog-actions">
       <button type="button" class="secondary" data-action="close-dialog">Close</button>
       <a class="primary" href="${INSTALL_URL}" target="_blank" rel="noopener noreferrer">Add to Discord</a>

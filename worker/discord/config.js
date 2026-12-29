@@ -23,9 +23,6 @@ export function publicAppId(env) {
 export const isEndpointEnabled = env =>
   env.DISCORD_ENABLED === '1' && Boolean(env.DISCORD_PUBLIC_KEY) && hasDataKey(env);
 
-export const areRemindersEnabled = env =>
-  Boolean(env.DISCORD_BOT_TOKEN && env.DISCORD_REMINDER_JOB_SECRET);
-
 export const isDiscordId = value => /^\d{16,22}$/.test(value || '');
 
 /**

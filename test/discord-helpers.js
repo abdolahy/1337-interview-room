@@ -20,6 +20,8 @@ export const DISCORD_ENV = {
 /** A site that receives interactions signed the way Discord signs them. */
 export function createDiscordSite(t, settings = { DEMO_MODE: '1' }) {
   const site = createSite(t, { ...DISCORD_ENV, ...settings });
+  // Discord accepts every direct message, unless a test replaces this.
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ id: '444444444444444444' }));
   let lastId = 100000000000000000n;
 
   const interact = async (data, signing = {}) => {
@@ -41,9 +43,7 @@ export function createDiscordSite(t, settings = { DEMO_MODE: '1' }) {
     });
   };
   const replyTo = async data => (await (await interact(data)).json()).data;
-  const command = (name, reference, extra = {}) => replyTo({
-    type: 2, data: { name, options: [{ name: 'reference', value: reference }] }, ...extra
-  });
+  const command = (name, extra = {}) => replyTo({ type: 2, data: { name }, ...extra });
   const reserve = (lines, extra = {}) => replyTo({
     type: 5,
     data: {

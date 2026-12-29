@@ -71,6 +71,8 @@ Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 
 Times are minutes since midnight and days are `YYYY-MM-DD`, always in campus time. Morocco has used GMT all year since September 2026, so the app uses GMT directly instead of relying on each computer's time zone data (see `shared/time.js`). Demo mode uses separate `demo_` tables for reservations and reminders. The app does not collect email addresses: Intra sends one at sign-in and it is ignored.
 
+Reminders go out 30 minutes before an interview. Discord bookings get a direct message, and the database records each one, so a restart does not send it twice. Site bookings get a browser notification, which works only while the site is open in a tab or as an app, because the app has no other way to reach the student.
+
 Locally, data is stored in `.data/`, which Git ignores.
 
 ## Security and privacy

@@ -1,32 +1,36 @@
-import { DAY_MINUTES, hasStarted } from '../../shared/rules.js';
+// Reminds students who booked from Discord with a direct message.
+
+import { hasStarted, isReminderDue } from '../../shared/rules.js';
 import { campusNow, formatMinute, shiftDay } from '../../shared/time.js';
 import { queries } from '../bookings.js';
-import { isDemo } from '../config.js';
 import { fail, json } from '../http.js';
-import { postAsBot } from './client.js';
-import { areRemindersEnabled, hasDataKey, isDiscordId } from './config.js';
+import { sendDirectMessage } from './client.js';
+import { hasDataKey } from './config.js';
 import { decryptRecipient } from './privacy.js';
 
-const LEAD_MINUTES = 60;
 const MAX_ATTEMPTS = 3;
 const RETRY_AFTER_MS = 5 * 60 * 1000;
 const BATCH_SIZE = 50;
 
-/** Called every few minutes by a scheduler that holds the job secret. */
+/** For a hosted site, where a scheduler that holds the job secret calls this every few minutes. */
 export async function deliverReminders(req, env) {
   const isAuthorized = env.DISCORD_ENABLED === '1' && hasDataKey(env)
-    && areRemindersEnabled(env)
+    && Boolean(env.DISCORD_BOT_TOKEN && env.DISCORD_REMINDER_JOB_SECRET)
     && req.method === 'POST'
     && req.headers.get('authorization') === `Bearer ${env.DISCORD_REMINDER_JOB_SECRET}`;
   if (!isAuthorized) return fail('Not found', 404);
-  if (isDemo(env)) return json({ ok: true, test: true });
+  await sendDueReminders(env);
+  return json({ ok: true });
+}
 
+export async function sendDueReminders(env) {
   const { all, run } = queries(env);
   const now = campusNow();
   const forget = id => run('DELETE FROM discord_reminders WHERE booking_id = ?', id);
   const reminders = await all(
     `SELECT d.*, r.end FROM discord_reminders d JOIN reservations r ON r.id = d.booking_id
-     WHERE r.cancelled_at IS NULL AND d.day <= ? AND d.next_attempt <= ? LIMIT ${BATCH_SIZE}`,
+     WHERE r.cancelled_at IS NULL AND d.day <= ? AND d.next_attempt <= ?
+     ORDER BY d.day, d.start LIMIT ${BATCH_SIZE}`,
     shiftDay(now.day, 1), Date.now()
   );
 
@@ -35,7 +39,7 @@ export async function deliverReminders(req, env) {
       await forget(reminder.booking_id);
       continue;
     }
-    if (!isDue(reminder, now)) continue;
+    if (!isReminderDue(reminder, now)) continue;
     if (reminder.attempts >= MAX_ATTEMPTS) {
       await forget(reminder.booking_id);
       continue;
@@ -54,29 +58,17 @@ export async function deliverReminders(req, env) {
        WHERE r.id = discord_reminders.booking_id AND r.cancelled_at IS NULL
      )`
   );
-  return json({ ok: true });
 }
 
-/** Due one hour before the start, which is the previous day for a 00:15 interview. */
-function isDue({ day, start }, now) {
-  const dueDay = start < LEAD_MINUTES ? shiftDay(day, -1) : day;
-  const dueMinute = (start - LEAD_MINUTES + DAY_MINUTES) % DAY_MINUTES;
-  return now.day > dueDay || (now.day === dueDay && now.minute >= dueMinute);
-}
-
-/** Failures are silent on purpose: no student data in logs, and the next run retries. */
-async function sendReminder(env, { recipient, day, start, end }) {
+async function sendReminder(env, { booking_id: id, recipient, day, start, end }) {
+  let discordId;
   try {
-    const channel = await postAsBot(env, '/users/@me/channels', { recipient_id: await decryptRecipient(env, recipient) });
-    if (!channel.ok) return false;
-    const { id } = await channel.json();
-    if (!isDiscordId(id)) return false;
-    const message = await postAsBot(env, `/channels/${id}/messages`, {
-      content: `Interview room reminder: ${day} ${formatMinute(start)}–${formatMinute(end)}. Collect the key 30 minutes before your interview at Bocal and return it once finished.`,
-      allowed_mentions: { parse: [] }
-    });
-    return message.ok;
+    discordId = await decryptRecipient(env, recipient);
   } catch {
-    return false;
+    return false; // DISCORD_DATA_KEY has changed since the booking
   }
+  return sendDirectMessage(env, discordId,
+    `Reminder: your interview room is reserved on ${day}, ${formatMinute(start)}–${formatMinute(end)}. `
+    + 'You can collect the key at Bocal now. Return it as soon as you finish.',
+    `r${id.slice(-24)}`);
 }

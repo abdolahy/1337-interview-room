@@ -16,13 +16,14 @@ yourlogin
 
 The first line is optional. The others are the Intra login, the time range, the duration and the date. A date without a year means its next occurrence. `/reserve` opens the same request as a private form.
 
-The bot replies with a confirmation and a reference, or says which rule was not met. For example: "Book at least one calendar day before the interview."
+The bot replies with a confirmation, or says which rule was not met. For example: "Book at least one calendar day before the interview."
 
 | Command | What it does |
 | --- | --- |
 | `/reserve` | Opens the reservation form |
-| `/room-cancel` | Cancels your own booking, using its reference |
-| `/room-reminder` | Turns on a private reminder, where reminders are enabled |
+| `/room-cancel` | Cancels the upcoming booking you made last |
+
+The bot sends a direct message when you book and another 30 minutes before the interview. If Discord does not let it message you, the reply says so. No reminder is sent for a cancelled booking.
 
 Command replies are private. In a server, a written message and its reply are visible to everyone in that channel, so use a direct message or `/reserve` to keep a booking private.
 
@@ -61,4 +62,4 @@ Optional settings, in `.env`:
 
 A Workers host cannot keep a bot connection open. There, Discord can call the site instead: set `DISCORD_ENABLED=1` and `DISCORD_PUBLIC_KEY`, and set the Interactions Endpoint URL to `https://<host>/discord/interactions`. Every request's signature is checked. Commands work this way, but written messages do not.
 
-Reminders also need a scheduler that sends `POST /discord/reminders` every five minutes with the header `Authorization: Bearer <DISCORD_REMINDER_JOB_SECRET>`. They are not sent in demo mode. `DISCORD_STAFF_WEBHOOK` can post each new booking's time, without the student's name, to a staff channel.
+Reminders there need a scheduler that sends `POST /discord/reminders` every five minutes with the header `Authorization: Bearer <DISCORD_REMINDER_JOB_SECRET>`. `DISCORD_STAFF_WEBHOOK` can post each new booking's time, without the student's name, to a staff channel.

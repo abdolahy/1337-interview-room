@@ -5,12 +5,6 @@ const DISCORD_API = 'https://discord.com/api/v10';
 const token = process.env.DISCORD_BOT_TOKEN;
 if (!token) throw new Error('Set DISCORD_BOT_TOKEN in .env first.');
 
-const reference = {
-  name: 'reference',
-  description: 'Reservation reference from your booking confirmation',
-  type: 3, // text
-  required: true
-};
 const everywhere = {
   type: 1, // slash command
   integration_types: [0, 1], // added to a server, or to a personal account
@@ -18,8 +12,7 @@ const everywhere = {
 };
 const commands = [
   { ...everywhere, name: 'reserve', description: 'Reserve the interview room' },
-  { ...everywhere, name: 'room-cancel', description: 'Cancel your own upcoming reservation', options: [reference] },
-  { ...everywhere, name: 'room-reminder', description: 'Turn on your private reminder', options: [reference] }
+  { ...everywhere, name: 'room-cancel', description: 'Cancel your last upcoming reservation' }
 ];
 
 async function callDiscord(path, options = {}) {

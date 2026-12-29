@@ -91,8 +91,7 @@ test('a wrong login can be corrected after cancelling, or when nothing was booke
   assert.match(taken.content, /unavailable/);
 
   assert.match((await site.reserve(request(TOMORROW))).content, /^Reserved/);
-  const { id } = site.sqlite.prepare("SELECT id FROM demo_reservations WHERE uid <> 'web'").get();
-  await site.command('room-cancel', id);
+  await site.command('room-cancel');
   assert.match((await site.reserve(request(TOMORROW, { login: 'rightlogin' }))).content, /^Reserved/);
   assert.equal(site.sqlite.prepare("SELECT intra_login FROM profiles WHERE uid <> 'web'").get().intra_login, 'rightlogin');
 });
@@ -120,30 +119,47 @@ test('no readable Discord ID is stored', async t => {
   }
 });
 
-test('only the owner can cancel, which also removes the reminder', async t => {
+test('cancelling needs no reference and removes the reminder', async t => {
   const site = createDiscordSite(t);
   await site.reserve(request(TOMORROW));
-  const { id } = findBooking(site);
-  const byStranger = await site.command('room-cancel', id, { member: STRANGER });
-  assert.match(byStranger.content, /No active reservation/);
+  const byStranger = await site.command('room-cancel', { member: STRANGER });
+  assert.match(byStranger.content, /no upcoming reservation/);
+  assert.equal(findBooking(site).cancelled_at, null);
 
-  assert.match((await site.command('room-cancel', id)).content, /^Reservation cancelled/);
+  const reply = await site.command('room-cancel');
+  assert.equal(reply.content, 'Cancelled your reservation on 2026-06-16, 16:00–17:00.');
   assert.ok(findBooking(site).cancelled_at);
   assert.equal(countRows(site, 'demo_discord_reminders'), 0);
+  assert.match((await site.command('room-cancel')).content, /no upcoming reservation/);
+});
+
+test('cancelling takes the reservation made last, not the latest day', async t => {
+  const site = createDiscordSite(t);
+  await site.reserve(request('2026-06-20'));
+  setCampusTime(t, TODAY, 13 * 60);
+  await site.reserve(request(TOMORROW));
+  assert.match((await site.command('room-cancel')).content, /2026-06-16/);
+  assert.match((await site.command('room-cancel')).content, /2026-06-20/);
 });
 
 test('a reservation that has started can no longer be cancelled', async t => {
   const site = createDiscordSite(t);
   await site.reserve(request(TOMORROW));
   setCampusTime(t, TOMORROW, 16 * 60);
-  const reply = await site.command('room-cancel', findBooking(site).id);
-  assert.match(reply.content, /only be cancelled before it starts/);
+  assert.match((await site.command('room-cancel')).content, /no upcoming reservation/);
+  assert.equal(findBooking(site).cancelled_at, null);
 });
 
-test('the reminder command restores a missing reminder', async t => {
+test('no reply contains a booking reference', async t => {
   const site = createDiscordSite(t);
-  await site.reserve(request(TOMORROW));
-  site.sqlite.exec('DELETE FROM demo_discord_reminders');
-  assert.match((await site.command('room-reminder', findBooking(site).id)).content, /^Reminder enabled/);
-  assert.equal(countRows(site, 'demo_discord_reminders'), 1);
+  assert.doesNotMatch((await site.reserve(request(TOMORROW))).content, /reference|discord-\d/i);
+});
+
+test('the student learns whether Discord will deliver the reminder', async t => {
+  const site = createDiscordSite(t);
+  assert.match((await site.reserve(request(TOMORROW))).content, /will remind you by direct message 30 minutes before/);
+  t.mock.method(globalThis, 'fetch', async url =>
+    Response.json({ id: '444444444444444444' }, { status: url.endsWith('/messages') ? 403 : 200 }));
+  const refused = await site.reserve(request('2026-06-17'));
+  assert.match(refused.content, /^Reserved.*\nDiscord does not let the bot message you/);
 });

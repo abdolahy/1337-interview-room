@@ -22,7 +22,7 @@ function createBot(t, settings = {}) {
     await handleEvent(site.env, 'MESSAGE_CREATE', {
       id: String(++id), channel_id: '5', author: { id: STUDENT }, mentions: [], content: lines.join('\n'), ...extra
     }, BOT);
-    return sent[0]?.body.content;
+    return sent.at(-1)?.body.content;
   };
   const bookings = () => site.sqlite.prepare('SELECT * FROM demo_reservations').all();
   return { ...site, sent, say, bookings };

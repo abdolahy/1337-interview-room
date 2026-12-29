@@ -5,11 +5,13 @@ import { hasDataKey } from '../../worker/discord/config.js';
 import { postAsBot } from '../../worker/discord/client.js';
 import { answerInteraction } from '../../worker/discord/interactions.js';
 import { answerMessage } from '../../worker/discord/messages.js';
+import { sendDueReminders } from '../../worker/discord/reminders.js';
 
 const GATEWAY = 'wss://gateway.discord.gg/?v=10&encoding=json';
 const GUILD_MESSAGES = 1 << 9;
 const DIRECT_MESSAGES = 1 << 12;
 const MAX_RETRY_MS = 60_000;
+const REMINDER_CHECK_MS = 60_000;
 
 // Gateway operation codes.
 const EVENT = 0;
@@ -43,6 +45,10 @@ export function startDiscordBot(env) {
     }
   });
   connect();
+
+  const remind = () => sendDueReminders(env).catch(error => console.error('Reminders failed:', error.name));
+  remind();
+  setInterval(remind, REMINDER_CHECK_MS);
 }
 
 function openConnection(env, { onReady, onClose }) {

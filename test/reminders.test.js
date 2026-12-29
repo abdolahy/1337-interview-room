@@ -40,36 +40,36 @@ async function createReminderSite(t, { day = TODAY, start = 16 * 60, isDelivered
   return { ...site, sent, runJob, runJobAt, countReminders: () => countRows(site, 'discord_reminders') };
 }
 
-test('a reminder is sent one hour before, once, and then forgotten', async t => {
+test('a reminder is sent 30 minutes before, once, and then forgotten', async t => {
   const site = await createReminderSite(t);
-  await site.runJobAt(15 * 60);
+  await site.runJobAt(15 * 60 + 30);
   assert.equal(site.sent.length, 1);
-  assert.match(site.sent[0], /2026-06-15 16:00–16:45/);
+  assert.match(site.sent[0], /2026-06-15, 16:00–16:45/);
   assert.equal(site.countReminders(), 0);
 
-  await site.runJobAt(15 * 60 + 5);
+  await site.runJobAt(15 * 60 + 35);
   assert.equal(site.sent.length, 1);
 });
 
-test('a reminder waits until one hour before the interview', async t => {
+test('a reminder waits until 30 minutes before the interview', async t => {
   const site = await createReminderSite(t);
-  await site.runJobAt(15 * 60 - 1);
+  await site.runJobAt(15 * 60 + 29);
   assert.equal(site.sent.length, 0);
   assert.equal(site.countReminders(), 1);
 });
 
 test('an interview just after midnight is announced the evening before', async t => {
   const site = await createReminderSite(t, { day: TOMORROW, start: 15 });
-  await site.runJobAt(23 * 60 + 14);
+  await site.runJobAt(23 * 60 + 44);
   assert.equal(site.sent.length, 0);
-  await site.runJobAt(23 * 60 + 15);
+  await site.runJobAt(23 * 60 + 45);
   assert.equal(site.sent.length, 1);
 });
 
 test('a failed reminder is retried after five minutes, at most three times', async t => {
   const site = await createReminderSite(t, { isDelivered: false });
   const sentAfter = [];
-  for (const minute of [900, 904, 905, 910, 915]) {
+  for (const minute of [930, 934, 935, 940, 945]) {
     await site.runJobAt(minute);
     sentAfter.push(site.sent.length);
   }
@@ -79,7 +79,7 @@ test('a failed reminder is retried after five minutes, at most three times', asy
 
 test('overlapping runs send a reminder only once', async t => {
   const site = await createReminderSite(t);
-  setCampusTime(t, TODAY, 15 * 60);
+  setCampusTime(t, TODAY, 15 * 60 + 30);
   await Promise.all([site.runJob(), site.runJob()]);
   assert.equal(site.sent.length, 1);
 });
@@ -94,7 +94,7 @@ test('a missed reminder is dropped once the interview starts', async t => {
 test('no reminder is sent for a cancelled interview', async t => {
   const site = await createReminderSite(t);
   site.sqlite.exec("UPDATE reservations SET cancelled_at = 'noted'");
-  await site.runJobAt(15 * 60);
+  await site.runJobAt(15 * 60 + 30);
   assert.equal(site.sent.length, 0);
   assert.equal(site.countReminders(), 0);
 });
@@ -107,10 +107,8 @@ test('the reminder job needs its secret', async t => {
   assert.equal(site.sent.length, 0);
 });
 
-test('the demo never contacts Discord', async t => {
-  const site = createDiscordSite(t);
-  const { mock } = t.mock.method(globalThis, 'fetch', async () => new Response());
-  const response = await site.post('/discord/reminders', JOB, {});
-  assert.deepEqual(await response.json(), { ok: true, test: true });
-  assert.equal(mock.callCount(), 0);
+test('the reminder job is off until its secret is set', async t => {
+  const site = createDiscordSite(t, { DISCORD_REMINDER_JOB_SECRET: '' });
+  const headers = { authorization: 'Bearer ' };
+  assert.equal((await site.post('/discord/reminders', headers, {})).status, 404);
 });

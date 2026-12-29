@@ -1,14 +1,13 @@
 // Slash commands and the reservation form. They arrive either as signed requests to
 // a public address, or through the bot connection in scripts/lib/discord-bot.mjs.
 
-import { hasStarted, isCancellable } from '../../shared/rules.js';
-import { campusNow } from '../../shared/time.js';
+import { campusNow, formatMinute } from '../../shared/time.js';
 import { cancelBooking, queries } from '../bookings.js';
 import { fromHex } from '../bytes.js';
 import { fail, json, readText } from '../http.js';
 import { isRateLimited } from '../rate-limit.js';
-import { areRemindersEnabled, isAllowedPlace, isDiscordId, isEndpointEnabled, MAX_PER_MINUTE } from './config.js';
-import { encryptRecipient, ownerUid } from './privacy.js';
+import { isAllowedPlace, isDiscordId, isEndpointEnabled, MAX_PER_MINUTE } from './config.js';
+import { ownerUid } from './privacy.js';
 import { REQUEST_EXAMPLE } from './request-parser.js';
 import { reserveFromText } from './reserve.js';
 
@@ -99,8 +98,7 @@ async function route(env, interaction) {
     timestamp: new Date().toISOString()
   };
   if (interaction.type === MODAL_SUBMIT && interaction.data?.custom_id === FORM_ID) return reserve(context);
-  if (interaction.type === COMMAND && name === 'room-cancel') return withOwnBooking(context, cancel);
-  if (interaction.type === COMMAND && name === 'room-reminder') return withOwnBooking(context, enableReminder);
+  if (interaction.type === COMMAND && name === 'room-cancel') return cancelLast(context);
   return reply('Unknown reservation command.');
 }
 
@@ -109,7 +107,7 @@ function showForm() {
     type: RESPOND_MODAL,
     data: {
       custom_id: FORM_ID,
-      title: 'Reserve room · private DM reminder',
+      title: 'Reserve the interview room',
       components: [{
         type: ACTION_ROW,
         components: [{
@@ -136,35 +134,17 @@ async function reserve({ env, interaction, discordId }) {
   return reply(await reserveFromText(env, { discordId, requestId: interaction.id, text }));
 }
 
-/** Runs the command on the caller's own active booking. */
-async function withOwnBooking(context, command) {
-  const id = context.interaction.data.options?.find(option => option.name === 'reference')?.value;
-  if (typeof id !== 'string' || !/^discord-\d{16,22}$/.test(id)) {
-    return reply('Enter your reservation reference.');
-  }
-  const reservation = await context.first(
-    'SELECT id, day, start, end, cancelled_at FROM reservations WHERE id = ? AND uid = ?',
-    id, context.uid
+/** Cancels the caller's most recently made reservation that has not started. */
+async function cancelLast({ uid, first, run, now, timestamp }) {
+  const last = await first(
+    `SELECT id, day, start, end FROM reservations
+     WHERE uid = ? AND cancelled_at IS NULL AND (day > ? OR (day = ? AND start > ?))
+     ORDER BY created_at DESC LIMIT 1`,
+    uid, now.day, now.day, now.minute
   );
-  if (!reservation || reservation.cancelled_at) return reply('No active reservation with that reference.');
-  return command(context, reservation);
-}
-
-async function cancel({ uid, run, now, timestamp }, reservation) {
-  if (!isCancellable(reservation, now)) {
-    return reply('A reservation can only be cancelled before it starts.');
-  }
-  const cancelled = await cancelBooking(run, { id: reservation.id, cancelledBy: uid, cancelledAt: timestamp });
-  return reply(cancelled ? 'Reservation cancelled.' : 'Reservation cannot be cancelled.');
-}
-
-async function enableReminder({ env, discordId, run, now }, reservation) {
-  if (hasStarted(reservation, now)) return reply('Your interview has already started.');
-  if (!areRemindersEnabled(env)) return reply('Private reminders are not enabled yet.');
-  await run(
-    `INSERT INTO discord_reminders(booking_id, recipient, day, start) VALUES (?, ?, ?, ?)
-     ON CONFLICT(booking_id) DO UPDATE SET recipient = excluded.recipient`,
-    reservation.id, await encryptRecipient(env, discordId), reservation.day, reservation.start
-  );
-  return reply('Reminder enabled. Your encrypted Discord delivery ID is kept only until the reminder is sent, missed, or cancelled. You will receive a DM approximately one hour before the interview.');
+  if (!last) return reply('You have no upcoming reservation from Discord.');
+  const cancelled = await cancelBooking(run, { id: last.id, cancelledBy: uid, cancelledAt: timestamp });
+  return reply(cancelled
+    ? `Cancelled your reservation on ${last.day}, ${formatMinute(last.start)}–${formatMinute(last.end)}.`
+    : 'That reservation was already cancelled.');
 }

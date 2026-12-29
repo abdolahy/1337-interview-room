@@ -31,3 +31,13 @@ export const hasEnded = (reservation, now) =>
 
 export const isCancellable = (reservation, now) =>
   !reservation.cancelled_at && !hasStarted(reservation, now);
+
+export const REMINDER_MINUTES = 30;
+
+/** From 30 minutes before the start, which is the previous day for a 00:15 interview, until the start. */
+export function isReminderDue({ day, start }, now) {
+  const dueDay = start < REMINDER_MINUTES ? shiftDay(day, -1) : day;
+  const dueMinute = (start - REMINDER_MINUTES + DAY_MINUTES) % DAY_MINUTES;
+  return !hasStarted({ day, start }, now)
+    && (now.day > dueDay || (now.day === dueDay && now.minute >= dueMinute));
+}

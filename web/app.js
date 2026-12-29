@@ -16,6 +16,7 @@ import { enableProfileMenuDismissal, isProfileMenuOpen, renderNav, renderProfile
 import { renderMyBookings } from './my-bookings.js';
 import { findStudentBookings, intraLogin, nearestBooking } from './records-data.js';
 import { exportCsv, NO_FILTERS, renderRecords, updateRecords } from './records.js';
+import { askForNotifications, startReminders } from './reminders.js';
 import { showRules } from './room-rules.js';
 import { demoSignIn, showSignIn, signOut } from './sign-in.js';
 import { syncThemeButtons, toggleTheme } from './theme.js';
@@ -167,7 +168,8 @@ async function book(booking) {
     return;
   }
   closeDialog();
-  await showSaved('Reservation confirmed.', weekStart(booking.day));
+  askForNotifications();
+  await showSaved('Reservation confirmed. Keep the site open for a reminder 30 minutes before.', weekStart(booking.day));
 }
 
 async function cancelReservation(id) {
@@ -238,6 +240,7 @@ async function boot() {
     else showLoadError(error);
   }
   setInterval(autoRefresh, REFRESH_MS);
+  if (!IS_STAFF_PORTAL) startReminders(() => state.mine);
 }
 
 boot();
