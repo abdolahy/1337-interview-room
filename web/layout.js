@@ -3,50 +3,44 @@
 import { IS_STAFF_PORTAL } from './config.js';
 import { byId, setContent } from './dom.js';
 import { html } from './html.js';
+import { icon } from './icons.js';
 import { canInstall } from './install.js';
-
-// Line icons, drawn on a 24-unit square.
-const ICONS = {
-  calendar: 'M3 5h18v16H3zM3 10h18M8 2v5M16 2v5M8 14h2M14 14h2M8 17.5h2M14 17.5h2',
-  bookings: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2.5',
-  records: 'M5 3h14v18H5zM9 8h6M9 12h6M9 16h4',
-  install: 'M12 3v12M7.5 10.5 12 15l4.5-4.5M4 17v4h16v-4',
-  links: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z'
-};
 
 const PAGES = IS_STAFF_PORTAL
   ? [{ view: 'records', icon: 'records', label: 'Records' }]
   : [
     { view: 'calendar', icon: 'calendar', label: 'Calendar' },
-    { view: 'mine', icon: 'bookings', label: 'My bookings' }
+    { view: 'mine', icon: 'clock', label: 'My bookings' }
   ];
 
 /** Wide screens show the icon alone, so the label is also the tooltip. */
-const navButton = (icon, label, attributes) => html`
+const navButton = (iconName, label, attributes) => html`
   <button type="button" title="${label}" ${attributes}>
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[icon]}"/></svg>
+    ${icon(iconName)}
     <span>${label}</span>
   </button>`;
 
-const pageButton = ({ view, icon, label }, currentView) => navButton(icon, label, html`
+const pageButton = ({ view, icon: iconName, label }, currentView) => navButton(iconName, label, html`
   data-action="navigate" data-view="${view}" ${view === currentView && html`class="on" aria-current="page"`}`);
 
 export function renderNav(currentView) {
   setContent(byId('nav'), html`
     ${PAGES.map(page => pageButton(page, currentView))}
-    ${!IS_STAFF_PORTAL && navButton('links', 'Useful links', html`data-action="show-useful-links"`)}
-    ${canInstall() && navButton('install', 'Install app', html`data-action="install-app"`)}`);
+    ${!IS_STAFF_PORTAL && navButton('compass', 'Useful links', html`data-action="show-useful-links"`)}
+    ${canInstall() && navButton('download', 'Install app', html`data-action="install-app"`)}`);
 }
 
 export function renderProfile({ login, role }) {
   setContent(byId('profile'), html`
     <details class="profile-menu" id="profile-menu">
       <summary aria-label="Account menu for ${login}">
-        <span><strong>${login}</strong><small>${role === 'staff' ? 'Bocal staff' : 'Student'}</small></span>
-        <span class="avatar">${login.slice(0, 1).toUpperCase()}</span>
+        <span class="avatar" aria-hidden="true">${login.slice(0, 1).toUpperCase()}</span>
+        <strong>${login}</strong>
+        ${icon('down')}
       </summary>
       <div class="profile-dropdown">
-        <button type="button" data-action="sign-out"><span class="logout-icon" aria-hidden="true">⎋</span> Sign out</button>
+        <p>${role === 'staff' ? 'Bocal staff' : 'Student'} account</p>
+        <button type="button" data-action="sign-out">${icon('signOut')}Sign out</button>
       </div>
     </details>`);
 }

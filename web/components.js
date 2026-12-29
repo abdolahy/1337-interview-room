@@ -4,6 +4,7 @@ import { isCancellable } from '../shared/rules.js';
 import { IS_DEMO } from './config.js';
 import { reservationStatus } from './format.js';
 import { html } from './html.js';
+import { icon } from './icons.js';
 
 /** The heading is for screen readers; each card shows its own title. */
 export const pageIntro = title => html`
@@ -11,7 +12,7 @@ export const pageIntro = title => html`
   <h1 class="sr-only">${title}</h1>`;
 
 export const emptyState = (title, hint) => html`
-  <div class="empty"><div class="empty-icon" aria-hidden="true">▦</div><strong>${title}</strong>${hint}</div>`;
+  <div class="empty">${icon('calendar')}<strong>${title}</strong>${hint}</div>`;
 
 export function statusBadge(reservation, now) {
   const { label, tone } = reservationStatus(reservation, now);

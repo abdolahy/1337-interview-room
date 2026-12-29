@@ -1,3 +1,5 @@
+import { icon } from './icons.js';
+
 const root = document.documentElement;
 
 export function toggleTheme() {
@@ -15,7 +17,7 @@ export function syncThemeButtons() {
   const isDark = root.dataset.theme === 'dark';
   const label = isDark ? 'Switch to light mode' : 'Switch to dark mode';
   for (const button of document.querySelectorAll('.theme-toggle')) {
-    button.textContent = isDark ? '☀' : '☾';
+    button.innerHTML = icon(isDark ? 'sun' : 'moon');
     button.title = label;
     button.setAttribute('aria-label', label);
   }

@@ -3,6 +3,7 @@ import { IS_DEMO, IS_STAFF_PORTAL } from './config.js';
 import { showToast } from './dialog.js';
 import { byId } from './dom.js';
 import { html } from './html.js';
+import { icon } from './icons.js';
 import { syncThemeButtons } from './theme.js';
 
 const PENDING_ROLE_KEY = 'room-test-role';
@@ -17,25 +18,29 @@ const AUTH_ERRORS = {
   login_failed: 'Sign-in could not be completed. Please try again.'
 };
 
+const studentLabel = html`${icon('person')}Sign in as student`;
+const staffLabel = html`${icon('key')}Sign in as staff`;
+
 const demoButtons = html`
-  <button type="button" class="primary" data-action="demo-sign-in" data-role="student">Sign in as student</button>
-  <button type="button" class="secondary" data-action="demo-sign-in" data-role="staff">Sign in as staff</button>`;
+  <button type="button" class="primary" data-action="demo-sign-in" data-role="student">${studentLabel}</button>
+  <button type="button" class="secondary" data-action="demo-sign-in" data-role="staff">${staffLabel}</button>`;
 
 const intraLinks = html`
-  <a class="primary" href="/auth/42/start" target="_top">Sign in as student</a>
-  <a class="secondary" href="/auth/42/start?role=staff" target="_top">Sign in as staff</a>`;
+  <a class="primary" href="/auth/42/start" target="_top">${studentLabel}</a>
+  <a class="secondary" href="/auth/42/start?role=staff" target="_top">${staffLabel}</a>`;
 
 export function showSignIn() {
   const error = AUTH_ERRORS[new URLSearchParams(location.search).get('auth_error')];
   document.body.classList.add('signed-out');
   byId('main').innerHTML = html`
-    <div class="login-square panel">
-      <button type="button" class="theme-toggle login-theme" data-action="toggle-theme"></button>
+    <button type="button" class="theme-toggle login-theme" data-action="toggle-theme"></button>
+    <div class="login-card panel">
       <div class="logo">1337</div>
-      <h1>Room reservations</h1>
+      <h1>Interview room</h1>
+      <p>Working Space · Opposite C4</p>
+      ${error && html`<p class="login-error" role="alert">${error}</p>`}
       ${IS_DEMO ? demoButtons : intraLinks}
-      ${error && html`<p class="muted">${error}</p>`}
-      ${IS_DEMO && html`<p class="muted">Private demo · Test accounts only</p>`}
+      ${IS_DEMO && html`<p class="login-note">Private demo · Test accounts only</p>`}
     </div>`;
   syncThemeButtons();
   if (IS_DEMO) resumeDemoSignIn();

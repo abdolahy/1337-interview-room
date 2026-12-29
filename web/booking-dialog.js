@@ -4,6 +4,7 @@ import { openDialog } from './dialog.js';
 import { byId } from './dom.js';
 import { formatClock } from './format.js';
 import { html } from './html.js';
+import { icon } from './icons.js';
 import { rulesList } from './room-rules.js';
 
 const DEFAULT_START = 9 * 60;
@@ -53,7 +54,7 @@ const bookingForm = ({ firstDay, day, start, end }) => html`
       <input type="checkbox" id="agree" required>
       <label for="agree">I agree to the room rules.</label>
       <button type="button" class="rules-trigger" data-action="toggle-inline-rules" title="Show room rules"
-        aria-label="Show room rules" aria-expanded="false" aria-controls="inline-rules">!</button>
+        aria-label="Show room rules" aria-expanded="false" aria-controls="inline-rules">${icon('info')}</button>
     </div>
     <div class="rules-inline hidden" id="inline-rules">${rulesList()}</div>
     <div class="error" id="booking-error" role="alert"></div>

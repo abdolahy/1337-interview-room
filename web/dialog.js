@@ -1,5 +1,6 @@
 import { byId } from './dom.js';
 import { html } from './html.js';
+import { icon } from './icons.js';
 
 const TOAST_MS = 4200;
 let toastTimer;
@@ -8,7 +9,7 @@ export function openDialog(title, body) {
   byId('dialog-body').innerHTML = html`
     <div class="dialog-title">
       <h2 id="dialog-heading">${title}</h2>
-      <button type="button" data-action="close-dialog" aria-label="Close">×</button>
+      <button type="button" data-action="close-dialog" aria-label="Close">${icon('close')}</button>
     </div>
     ${body}`;
   byId('dialog').showModal();

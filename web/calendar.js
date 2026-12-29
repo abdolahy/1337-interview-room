@@ -5,6 +5,7 @@ import { pageIntro } from './components.js';
 import { byId, setContent } from './dom.js';
 import { formatClock, formatDay, formatRange, formatWeek } from './format.js';
 import { html } from './html.js';
+import { icon } from './icons.js';
 
 // Pixels per slot. The styles receive it as --slot-height.
 export const SLOT_HEIGHT = 15;
@@ -38,8 +39,8 @@ function calendarPage({ me, now, week, bookings, reopened, mine }) {
         <h2>${formatWeek(week)}</h2>
         <div class="controls">
           <button type="button" class="today-button" data-action="show-this-week" ${week === weekStart(now.day) && 'disabled'}>Today</button>
-          <button type="button" class="navbtn" data-action="shift-week" data-days="-7" aria-label="Previous week">${chevron('M9 1 3 7l6 6')}</button>
-          <button type="button" class="navbtn" data-action="shift-week" data-days="7" aria-label="Next week">${chevron('m3 1 6 6-6 6')}</button>
+          <button type="button" class="navbtn" data-action="shift-week" data-days="-7" aria-label="Previous week">${icon('left')}</button>
+          <button type="button" class="navbtn" data-action="shift-week" data-days="7" aria-label="Next week">${icon('right')}</button>
         </div>
       </div>
       <div class="calendar-scroll" id="calendar-scroll">
@@ -65,9 +66,6 @@ const dayHeading = (day, now) => html`
     ${formatDay(day, { weekday: 'short' })} ${Number(day.slice(5, 7))}/${Number(day.slice(8))}
   </div>`;
 
-const chevron = path => html`
-  <svg viewBox="0 0 12 14" width="10" height="12" aria-hidden="true"><path d="${path}"/></svg>`;
-
 function dayColumn({ day, booked, free, mine, now }) {
   return html`
     <div class="daycol ${!isBookableDay(day, now) && 'closed'}" data-day="${day}" aria-label="${day}">
@@ -85,7 +83,7 @@ function bookingBlock(booking, mine, now) {
 
 const cancelCross = ({ id, day, start, end }) => html`
   <button type="button" class="slot-x" data-action="confirm-cancel" data-id="${id}" title="Cancel reservation"
-    aria-label="Cancel reservation ${day} ${formatClock(start)} to ${formatClock(end)}">×</button>`;
+    aria-label="Cancel reservation ${day} ${formatClock(start)} to ${formatClock(end)}">${icon('close')}</button>`;
 
 /** `type` is 'open', 'res' (someone else's) or 'own'. */
 function block({ start, end }, type, label, action) {
