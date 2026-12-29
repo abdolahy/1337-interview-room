@@ -26,7 +26,7 @@ const pageButton = ({ view, icon: iconName, label }, currentView) => navButton(i
 export function renderNav(currentView) {
   setContent(byId('nav'), html`
     ${PAGES.map(page => pageButton(page, currentView))}
-    ${!IS_STAFF_PORTAL && navButton('compass', 'Useful links', html`data-action="show-useful-links"`)}
+    ${!IS_STAFF_PORTAL && navButton('external', 'Useful links', html`data-action="show-useful-links"`)}
     ${canInstall() && navButton('download', 'Install app', html`data-action="install-app"`)}`);
 }
 
