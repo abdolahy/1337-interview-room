@@ -12,7 +12,7 @@ const send=async(data,bad=false)=>{const raw=JSON.stringify({id:String(++seq),gu
 assert.equal((await send({type:1},true)).status,401);assert.equal((await(await send({type:1})).json()).type,1);
 assert.equal((await(await send({type:2,data:{name:'reserve'}})).json()).type,9);
 const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Casablanca',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),tomorrow=new Date(Date.parse(today+'T12:00:00Z')+86400000).toISOString().slice(0,10);
-for(let m=960;m<1020;m+=15)db.prepare('INSERT INTO demo_availability VALUES(?,?)').run(tomorrow,m);
+// No manually opened slots: Discord uses the same always-available calendar.
 const submit=(date,range='4:00pm -> 5:00pm',duration='1hr',extra={})=>send({type:5,data:{custom_id:'room-reservation-v1',components:[{components:[{custom_id:'request',value:'hello <@123>\nstudentlogin\n'+range+'\n'+duration+'\n'+date}]}]},...extra});
 assert.match((await(await submit(today)).json()).data.content,/at least one calendar day/);
 assert.match((await(await submit(tomorrow,'4:00pm -> 5:00pm','30 min')).json()).data.content,/duration/);

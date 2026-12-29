@@ -24,7 +24,7 @@ const valid=done.headers.getSetCookie().find(c=>c.startsWith('__Host-reservation
 const ses=await (await request('/api/session',student)).json();assert.equal(ses.me.login,'acharik');assert.equal(ses.me.role,'student');assert.equal(ses.me.approved,1);assert.equal(ses.provider,'42');
 assert.equal((await request('/api/staff',student)).status,403);
 const day=new Date(Date.parse(ses.today+'T12:00Z')+86400000).toISOString().slice(0,10);
-assert.equal((await request('/api/open',owner,{day,start:600,end:660})).status,200);
+assert.equal((await request('/api/open',owner,{day,start:600,end:660})).status,404);
 assert.equal((await request('/api/book',student,{day,start:600,end:645,agree:true})).status,200);
 assert.equal((await request('/api/book',student,{day:ses.today,start:600,end:645,agree:true})).status,400);
 assert.equal((await request('/api/book',owner,{day,start:645,end:660,agree:true})).status,403);

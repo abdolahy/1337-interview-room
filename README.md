@@ -16,9 +16,9 @@ npm start
 Open http://localhost:3000. The server binds only to the loopback interface and is intended for local review, not deployment.
 
 - **Student:** click “Sign in as teststudent”. Drag through green availability to select a range and confirm.
-- **Staff:** open http://localhost:3000/staff and click “Sign in as staff”. Review consolidated reservation records, including key handovers and per-booking activity, and use Manage availability to open or close slots.
+- **Staff:** open http://localhost:3000/staff and click “Sign in as staff”. Review consolidated reservation records, including key handovers and per-booking activity, The room is always available for advance reservations, so staff do not open or close slots.
 
-The first local startup adds a fictional sample reservation and open availability for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. The × controls cancel your own future reservation or, in the staff portal, close open time and cancel eligible bookings. Use the ! button for room rules and the My upcoming bookings tab for future reservations. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
+The first local startup adds a fictional sample reservation for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. The × controls cancel your own future reservation or staff can cancel eligible bookings directly in records. Use the ! button for room rules and the My upcoming bookings tab for future reservations. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
 
 ## Rules and security
 

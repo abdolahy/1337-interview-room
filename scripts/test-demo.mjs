@@ -15,7 +15,7 @@ let admin=await(await req('/api/session',staff)).json();assert.equal(admin.me.lo
 assert.equal((await req('/api/staff',student)).status,403);
 assert.equal((await req('/api/session',{...student,'x-room-portal':'staff'})).status,401);
 const day=new Date(Date.parse(s.today+'T12:00Z')+86400000).toISOString().slice(0,10);
-assert.equal((await req('/api/open',staff,{day,start:600,end:660})).status,200);
+assert.equal((await req('/api/open',staff,{day,start:600,end:660})).status,404);
 assert.equal((await req('/api/book',student,{day,start:600,end:645,agree:true})).status,200);
 assert.equal((await req('/api/book',student,{day:s.today,start:600,end:645,agree:true})).status,400);
 assert.equal((await req('/api/book',staff,{day,start:645,end:660,agree:true})).status,403);

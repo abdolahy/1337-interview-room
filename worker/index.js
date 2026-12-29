@@ -92,8 +92,7 @@ async function identity(req,env){
 
 async function insertBooking(run,id,uid,day,start,end,ts,recipient=null){
  return run(`INSERT INTO reservations(id,uid,day,start,end,created_at) SELECT ?,?,?,?,?,?
- WHERE (SELECT COUNT(*) FROM availability WHERE day=? AND minute>=? AND minute<?)=?
- AND NOT EXISTS(SELECT 1 FROM reservations WHERE day=? AND cancelled_at IS NULL AND start<? AND end>?)`,id,uid,day,start,end,ts,day,start,end,(end-start)/15,day,end,start);
+ WHERE NOT EXISTS(SELECT 1 FROM reservations WHERE day=? AND cancelled_at IS NULL AND start<? AND end>?)`,id,uid,day,start,end,ts,day,end,start);
 }
 // Discord receives only explicit slash command interactions. No gateway, roster or history access.
 const hexBytes=s=>typeof s==='string'&&/^(?:[a-f0-9]{2})+$/i.test(s)?Uint8Array.from(s.match(/../g),x=>parseInt(x,16)):null;
@@ -232,7 +231,7 @@ export default {async fetch(req,env){
  if(path==='/api/calendar'){
  const from=url.searchParams.get('from');if(!validDay(from))return fail('Invalid week');
  const until=shift(from,6);
- const slots=await all('SELECT day,minute FROM availability WHERE day BETWEEN ? AND ? ORDER BY day,minute',from,until);
+ const today=local().day,slots=[];for(let i=0;i<7;i++){const day=shift(from,i);if(day>today)for(let minute=0;minute<1440;minute+=15)slots.push({day,minute});}
  // Only return public times; other students never receive identity, booking IDs, or key records.
  const rows=await all('SELECT day,start,end,CASE WHEN uid=? THEN id ELSE NULL END AS own_id FROM reservations WHERE day BETWEEN ? AND ? AND cancelled_at IS NULL ORDER BY day,start',uid,from,until);
  return json({slots,rows});
@@ -294,17 +293,6 @@ export default {async fetch(req,env){
  await run('UPDATE reservations SET cancelled_at=?,cancelled_by=? WHERE id=? AND collected_at IS NULL AND cancelled_at IS NULL',ts,uid,r.id);await env.DB.prepare('DELETE FROM '+(demo(env)?'demo_discord_reminders':'discord_reminders')+' WHERE booking_id=?').bind(r.id).run();return json({ok:true});
  }
  if(!staff)return fail('Staff access required.',403);
- if(path==='/api/open'||path==='/api/close'){
- const {day,start,end}=b;if(!validRange(day,start,end)||day<t.day)return fail('Choose a valid future date and time.');
- if(day===t.day&&start<t.minute)return fail('Cannot change time in the past.');
- if(path==='/api/open'){
- await run('WITH RECURSIVE times(m) AS (SELECT ? UNION ALL SELECT m+15 FROM times WHERE m+15<?) INSERT OR IGNORE INTO availability(day,minute) SELECT ?,m FROM times',start,end,day);
- }else{
- const result=await run('DELETE FROM availability WHERE day=? AND minute>=? AND minute<? AND NOT EXISTS(SELECT 1 FROM reservations WHERE day=? AND cancelled_at IS NULL AND start<? AND end>?)',day,start,end,day,end,start);
- if(!result.meta.changes)return fail('No availability removed. Reserved time must be cancelled first.',409);
- }
- return json({ok:true});
- }
  if(path==='/api/approve'){
  if(demo(env))return fail('Test accounts are already approved.',403);
  const result=await run("UPDATE profiles SET approved=1 WHERE uid=? AND role='student'",String(b.uid||''));return result.meta.changes?json({ok:true}):fail('Student not found',404);
@@ -392,7 +380,7 @@ async function boot(){
  $('modeLink').textContent=staffMode?'Student portal':'Staff portal';$('modeLink').href=staffMode?'/':'/staff';
  try{session=await api('session');week=monday(session.today);await refresh();}catch(e){if(e.message.includes('Sign in'))auth();else $('main').innerHTML='<div class="auth-card panel"><h1>Unable to load</h1><p>'+esc(e.message)+'</p><button class="primary" onclick="location.reload()">Retry</button></div>'}
 }
-function menu(){let links=staffMode?[['records','≡','Reservation records'],['calendar','▦','Manage availability']]:[['calendar','▦','Room calendar'],['upcoming','◷','My upcoming bookings'],['mine','≡','Reservation history']];$('nav').innerHTML=links.map(x=>'<button class="'+(view===x[0]?'on':'')+'" onclick="navigate(\''+x[0]+'\')"><span class="nav-icon">'+x[1]+'</span>'+x[2]+'</button>').join('')+(staffMode?'':'<button type="button" onclick="showUsefulLinks()"><span class="nav-icon">↗</span>Other useful links</button>');}
+function menu(){let links=staffMode?[['records','≡','Reservation records']]:[['calendar','▦','Room calendar'],['upcoming','◷','My upcoming bookings'],['mine','≡','Reservation history']];$('nav').innerHTML=links.map(x=>'<button class="'+(view===x[0]?'on':'')+'" onclick="navigate(\''+x[0]+'\')"><span class="nav-icon">'+x[1]+'</span>'+x[2]+'</button>').join('')+(staffMode?'':'<button type="button" onclick="showUsefulLinks()"><span class="nav-icon">↗</span>Other useful links</button>');}
 function showUsefulLinks(){
  const items=[['✓','Attendo','Track attendance, campus meals and student updates.','https://attendo.1337.ma/'],['♙','Supervisor','Access the campus supervision portal.','https://supervisor.1337.ma/'],['🚌','Tobis','Reserve your seat on the campus bus.','https://tobis.1337.ma/']];
  modal('<div class="dialog-title"><h2>Other useful links</h2><button aria-label="Close" onclick="closeModal()">×</button></div><div class="useful-links">'+items.map(([icon,title,desc,url])=>'<a class="useful-link" href="'+url+'" target="_blank" rel="noopener noreferrer"><span class="app-icon" aria-hidden="true">'+icon+'</span><span><strong>'+title+'</strong><small>'+desc+'</small></span><span class="external-icon" aria-hidden="true">↗</span></a>').join('')+'</div>');
@@ -403,7 +391,7 @@ async function refresh(){
  else $('profile').innerHTML='<div class="avatar">?</div>';
  if(staffMode&&me?.role!=='staff'){auth();return}
  if(staffMode&&me?.role==='staff'){staffData=await api('staff')}
- calendar=await api('calendar?from='+week);mine=(await api('mine')).rows;
+ else{calendar=await api('calendar?from='+week);mine=(await api('mine')).rows;}
  render()
 }
 function navigate(v){view=v;filter='';statusFilter='all';dateFilter='';render()}
@@ -411,7 +399,7 @@ function rules(){return '<div class="rules-list"><div class="rule"><span class="
 function showRules(){modal('<div class="dialog-title"><h2>Interview room rules</h2><button aria-label="Close rules" onclick="closeModal()">×</button></div>'+rules()+'<div class="dialog-actions"><button class="primary" onclick="closeModal()">Got it</button></div>')}
 function intro(title,subtitle,action){return (DEMO?'<div class="banner"><span><strong>Private test mode</strong> · Signed in as '+esc(session?.me?.login||'test account')+' · No real reservations.</span><a class="secondary" href="'+(staffMode?'/':'/staff')+'">Switch test account</a></div>':'')+'<div class="intro"><div><div class="eyebrow">'+(staffMode?'Bocal staff portal':'1337 · Campus services')+'</div><h1>'+title+'</h1><p>'+subtitle+'</p></div>'+(action||'')+'</div>'}
 function empty(title,sub){return '<div class="empty"><div class="empty-icon">▦</div><strong>'+title+'</strong>'+sub+'</div>'}
-function render(){menu();if(staffMode&&session.me?.role!=='staff')return;
+function render(){menu();if(staffMode){if(session.me?.role==='staff')renderRecords();return;}
  if(view==='rules'){$('main').innerHTML=intro('Room rules','Everything you need to know before your interview.')+'<div class="panel info">'+rules()+'<div class="room-loc">⌖ <div><strong>Interview Room · Working Space</strong>Opposite C4 · Collect and return the key at Bocal.</div></div></div>';return}
  if(view==='mine'||view==='upcoming'){renderMine(view==='upcoming');return}
  if(view==='records'){renderRecords();return}
@@ -419,11 +407,10 @@ function render(){menu();if(staffMode&&session.me?.role!=='staff')return;
 }
 function canBook(){return session.me?.role==='student'&&!!session.me?.approved}
 function renderCalendar(){
- const action=staffMode?'<button class="primary" onclick="openDialog(\'open\')">+ Open slots</button>' : '';
- let html=intro(staffMode?'Manage slots':'Interview room calendar',staffMode?'Open availability, manage bookings and keep the room running smoothly.':'Book an available time for your next interview at the Working Space.',action);
+ let html=intro('Interview room calendar','Book an available time for your next interview at the Working Space.');
  if(!staffMode&&!session.me){auth();return;}
  else if(!staffMode&&!session.me?.approved)html+='<div class="banner">Your Intra login is awaiting Bocal approval. You can browse the schedule while you wait.</div>';
- html+='<section class="panel"><div class="calendar-head"><div class="cal-title"><h2>'+range(week)+'</h2><small>Weekly schedule · Casablanca time</small></div><div class="controls"><button class="secondary" onclick="goWeek(0)">Today</button><button class="navbtn" aria-label="Previous week" onclick="goWeek(-7)">‹</button><button class="navbtn" aria-label="Next week" onclick="goWeek(7)">›</button>'+(staffMode?'<button class="secondary" onclick="openDialog(\'close\')">Close slots</button>':'')+'</div></div><div class="legend"><span><i class="swatch open"></i>Available</span><span><i class="swatch res"></i>Reserved</span><span><i class="swatch own"></i>My reservation</span><span><i class="swatch closed"></i>Unavailable</span></div><div class="calendar-scroll" id="scroll"><div class="calendar-grid"><div class="day-head zone">UTC'+esc(new Intl.DateTimeFormat('en',{timeZone:'Africa/Casablanca',timeZoneName:'shortOffset'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')?.value.replace('GMT','')||'')+'</div>';
+ html+='<section class="panel"><div class="calendar-head"><div class="cal-title"><h2>'+range(week)+'</h2><small>Weekly schedule · Casablanca time</small></div><div class="controls"><button class="secondary" onclick="goWeek(0)">Today</button><button class="navbtn" aria-label="Previous week" onclick="goWeek(-7)">‹</button><button class="navbtn" aria-label="Next week" onclick="goWeek(7)">›</button>'+'</div></div><div class="legend"><span><i class="swatch open"></i>Available</span><span><i class="swatch res"></i>Reserved</span><span><i class="swatch own"></i>My reservation</span><span><i class="swatch closed"></i>Unavailable</span></div><div class="calendar-scroll" id="scroll"><div class="calendar-grid"><div class="day-head zone">UTC'+esc(new Intl.DateTimeFormat('en',{timeZone:'Africa/Casablanca',timeZoneName:'shortOffset'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')?.value.replace('GMT','')||'')+'</div>';
  let days=Array.from({length:7},(_,i)=>plus(week,i));
  for(let day of days)html+='<div class="day-head '+(day===session.today?'today':'')+'">'+fmt(day,{weekday:'short'})+'<strong>'+fmt(day,{day:'numeric'})+'</strong></div>';
  html+='<div class="hours">'+Array.from({length:24},(_,i)=>'<div class="hour">'+clock(i*60)+'</div>').join('')+'</div>';
@@ -434,27 +421,21 @@ function renderCalendar(){
  for(let b of booked){let r=staffMode?staffData.rows.find(r=>r.day===day&&r.start===b.start&&r.end===b.end&&!r.cancelled_at):mine.find(r=>r.id===b.own_id);html+=block(day,b,b.own_id?'own':'res',staffMode&&r?'Reserved · '+esc(r.login):(b.own_id?'My reservation':'Reserved'),r)}
  if(day===session.today)html+='<div class="nowline" style="top:'+(session.minute/15*20)+'px"></div>';
  html+='</div>'}
- html+='</div></div><div class="hint">'+(staffMode?'Click and drag to open a time range. Use the × button on a slot to close availability or cancel a reservation.':'Click and drag across green availability to select an interview range. Red means reserved by another student. Use × to cancel your own future reservation.')+'</div></section>';
+ html+='</div></div><div class="hint">'+('Click and drag across green availability to select an interview range. Red means reserved by another student. Use × to cancel your own future reservation.')+'</div></section>';
  let prev=$('scroll')?.scrollTop;$('main').innerHTML=html;$('scroll').scrollTop=prev??(8*80);attachGrid();
 }
 function block(day,b,type,label,record){
  let h=(b.end-b.start)/15*20, top=b.start/15*20, visible=h>=38;
  let future=day>session.today||(day===session.today&&b.start>session.minute), action='';
- if(future&&type==='open'&&staffMode)action='<button type="button" class="slot-x" aria-label="Close available slot '+day+' '+clock(b.start)+' to '+clock(b.end)+'" title="Close available slot" onclick="confirmCloseSlot(\''+day+'\','+b.start+','+b.end+');event.stopPropagation()">×</button>';
- else if(future&&record&&!record.cancelled_at&&!record.collected_at&&(staffMode||b.own_id))action='<button type="button" class="slot-x" aria-label="Cancel reservation '+day+' '+clock(b.start)+' to '+clock(b.end)+'" title="Cancel reservation" onclick="confirmCancel(\''+esc(record.id)+'\');event.stopPropagation()">×</button>';
+ if(future&&record&&!record.cancelled_at&&!record.collected_at&&(staffMode||b.own_id))action='<button type="button" class="slot-x" aria-label="Cancel reservation '+day+' '+clock(b.start)+' to '+clock(b.end)+'" title="Cancel reservation" onclick="confirmCancel(\''+esc(record.id)+'\');event.stopPropagation()">×</button>';
  return '<div class="cellblock '+type+(action?' has-x':'')+'" data-type="'+type+'" data-start="'+b.start+'" data-end="'+b.end+'" style="top:'+top+'px;height:'+Math.max(18,h-2)+'px" title="'+label+' · '+clock(b.start)+' – '+clock(b.end)+'">'+label+(visible?'<span>'+clock(b.start)+'–'+clock(b.end)+'</span>':'')+action+'</div>';
 }
-function confirmCloseSlot(day,start,end){
- modal('<div class="dialog-title"><h2>Close available slot?</h2><button aria-label="Close" onclick="closeModal()">×</button></div><p>'+esc(day)+' · '+clock(start)+'–'+clock(end)+'. This time will no longer be available to students.</p><div class="dialog-actions"><button class="secondary" onclick="closeModal()">Keep slot</button><button class="danger" onclick="closeSlot(\''+day+'\','+start+','+end+')">Close slot</button></div>');
-}
-async function closeSlot(day,start,end){try{await api('close',{day,start,end});closeModal();await refresh();toast('Availability closed.')}catch(e){toast(e.message,true)}}
-
 function attachGrid(){
  let drag=null;
  for(let col of document.querySelectorAll('.daycol')){
  col.addEventListener('pointerdown',e=>{if(e.button!==0||e.target.closest('.slot-x'))return;let day=col.dataset.day,type=e.target.closest('.cellblock')?.dataset.type;if(type==='res'||type==='own')return;if(!staffMode&&type!=='open')return;if(day<session.today||(!staffMode&&day===session.today)){if(!staffMode)toast('Same-day reservations are not allowed.',true);return}let m=Math.max(0,Math.min(1425,Math.floor((e.clientY-col.getBoundingClientRect().top)/20)*15));let clicked=e.target.closest('.cellblock');let lo=staffMode?0:Number(clicked.dataset.start),hi=staffMode?1440:Number(clicked.dataset.end);m=Math.max(lo,Math.min(hi-15,m));drag={col,day,start:m,end:m+15,y:e.clientY,lo,hi};if(e.pointerType==='mouse'){e.preventDefault();col.setPointerCapture(e.pointerId);let s=document.createElement('div');s.className='selection';col.appendChild(s);drag.el=s;draw()}});
  col.addEventListener('pointermove',e=>{if(!drag||drag.col!==col||!drag.el)return;let m=Math.max(0,Math.min(1425,Math.floor((e.clientY-col.getBoundingClientRect().top)/20)*15));m=Math.max(drag.lo,Math.min(drag.hi-15,m));drag.end=m+15;draw()});
- col.addEventListener('pointerup',e=>{if(!drag||drag.col!==col)return;let d=drag;drag=null;d.el?.remove();if(e.pointerType!=='mouse'&&Math.abs(e.clientY-d.y)>12)return;let s=Math.min(d.start,d.end-15),end=Math.max(d.start+15,d.end);if(!staffMode&&!canBook()){reserveClick();return}openDialog(staffMode?'open':'book',d.day,s,end)});
+ col.addEventListener('pointerup',e=>{if(!drag||drag.col!==col)return;let d=drag;drag=null;d.el?.remove();if(e.pointerType!=='mouse'&&Math.abs(e.clientY-d.y)>12)return;let s=Math.min(d.start,d.end-15),end=Math.max(d.start+15,d.end);if(!staffMode&&!canBook()){reserveClick();return}openDialog('book',d.day,s,end)});
  col.addEventListener('pointercancel',()=>{drag?.el?.remove();drag=null});
  }
  function draw(){let s=Math.min(drag.start,drag.end-15),end=Math.max(drag.start+15,drag.end);drag.el.style.top=(s/15*20)+'px';drag.el.style.height=((end-s)/15*20)+'px';drag.el.textContent=clock(s)+' – '+clock(end)+' · '+(end-s)+' min'}

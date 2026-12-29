@@ -18,18 +18,18 @@ assert.equal((await req('book',student,{day,start:600,end:645,agree:true}))[0],4
 assert.equal((await req('approve',staff,{uid:student[0]}))[0],200);
 assert.equal((await req('approve',staff,{uid:other[0]}))[0],200);
 assert.equal((await req('open',student,{day,start:600,end:720}))[0],403);
-assert.equal((await req('open',staff,{day,start:600,end:720}))[0],200);
+assert.equal((await req('open',staff,{day,start:600,end:720}))[0],404);
 assert.equal((await req('book',student,{day:s.today,start:600,end:645,agree:true}))[0],400);
 assert.equal((await req('book',student,{day,start:600,end:645,agree:false}))[0],400);
-assert.equal((await req('book',student,{day,start:570,end:615,agree:true}))[0],409);
+
 const [code,res]=await req('book',student,{day,start:600,end:645,agree:true});assert.equal(code,200);
 assert.equal((await req('book',other,{day,start:630,end:675,agree:true}))[0],409);
-assert.equal((await req('close',staff,{day,start:600,end:645}))[0],409);
-const [,anon]=await req('calendar?from='+day,other);assert.deepEqual(Object.keys(anon.rows[0]).sort(),['day','end','own_id','start']);assert.equal(anon.rows[0].own_id,null);
+assert.equal((await req('close',staff,{day,start:600,end:645}))[0],404);
+const [,anon]=await req('calendar?from='+day,other);assert.deepEqual(Object.keys(anon.rows[0]).sort(),['day','end','own_id','start']);assert.equal(anon.rows[0].own_id,null);assert.equal(anon.slots.length,672);assert.equal(anon.slots[0].minute,0);assert.equal(anon.slots.at(-1).minute,1425);
 assert.equal((await req('staff',other))[0],403);
 assert.equal((await req('notify',other,{id:res.id}))[0],404);
 assert.equal((await req('notify',student,{id:res.id}))[0],200);
 assert.equal((await req('collect',staff,{id:res.id}))[0],400);
 assert.equal((await req('cancel',student,{id:res.id}))[0],200);
 assert.equal((await req('book',other,{day,start:600,end:645,agree:true}))[0],200);
-console.log('Passed: UI syntax, registration, role isolation, approval, slot opening, advance notice, atomic conflicts, anonymous calendar, key window, cancellation and rebooking.');
+console.log('Passed: UI syntax, registration, role isolation, approval, all-day availability without staff controls, advance notice, atomic conflicts, anonymous calendar, key window, cancellation and rebooking.');
