@@ -2,6 +2,7 @@ import { isBookableDay, isCancellable, SLOT_MINUTES } from '../shared/rules.js';
 import { middayUtc, shiftDay } from '../shared/time.js';
 import { freeRanges } from './availability.js';
 import { pageIntro } from './components.js';
+import { IS_STAFF_PORTAL } from './config.js';
 import { byId, setContent } from './dom.js';
 import { formatClock, formatDay, formatRange, formatWeek } from './format.js';
 import { html } from './html.js';
@@ -10,8 +11,12 @@ import { icon } from './icons.js';
 // Pixels per slot. The styles receive it as --slot-height.
 export const SLOT_HEIGHT = 15;
 // Shorter blocks have room for one line of text only.
-const TWO_LINE_MINUTES = 45;
+const TWO_LINE_MINUTES = 30;
 const FIRST_VISIBLE_MINUTE = 8 * 60;
+
+const HINT = IS_STAFF_PORTAL
+  ? 'Each booking shows who reserved it. Use the arrows to see past and future weeks. Times are in Casablanca time.'
+  : 'Drag over free time to book it. Shaded days cannot be booked. Times are in Casablanca time.';
 
 const toPixels = minutes => minutes / SLOT_MINUTES * SLOT_HEIGHT;
 
@@ -29,13 +34,19 @@ export function renderCalendar(main, state) {
 function calendarPage({ me, now, week, bookings, reopened, mine }) {
   const onDay = (ranges, day) => ranges.filter(range => range.day === day);
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(week, i));
+  const bookableRanges = (day, booked) => {
+    if (IS_STAFF_PORTAL) return [];
+    return isBookableDay(day, now) ? freeRanges(booked) : onDay(reopened, day);
+  };
   return html`
     ${pageIntro('Room calendar')}
     ${!me.approved && html`
       <div class="banner">Your Intra login is awaiting Bocal approval. You can browse the schedule while you wait.</div>`}
     <section class="panel calendar-panel">
       <div class="calendar-head">
-        <button type="button" class="secondary" data-action="reserve">Reserve the room</button>
+        ${IS_STAFF_PORTAL
+          ? html`<span></span>`
+          : html`<button type="button" class="secondary" data-action="reserve">Reserve the room</button>`}
         <h2>${formatWeek(week)}</h2>
         <div class="controls">
           <button type="button" class="today-button" data-action="show-this-week" ${week === weekStart(now.day) && 'disabled'}>Today</button>
@@ -52,12 +63,11 @@ function calendarPage({ me, now, week, bookings, reopened, mine }) {
           </div>
           ${days.map(day => {
             const booked = onDay(bookings, day);
-            const free = isBookableDay(day, now) ? freeRanges(booked) : onDay(reopened, day);
-            return dayColumn({ day, booked, free, mine, now });
+            return dayColumn({ day, booked, free: bookableRanges(day, booked), mine, now });
           })}
         </div>
       </div>
-      <div class="hint">Drag over free time to book it. Shaded days cannot be booked. Times are in Casablanca time.</div>
+      <div class="hint">${HINT}</div>
     </section>`;
 }
 
@@ -75,6 +85,7 @@ function dayColumn({ day, booked, free, mine, now }) {
 }
 
 function bookingBlock(booking, mine, now) {
+  if (IS_STAFF_PORTAL) return block(booking, 'res', booking.login);
   if (!booking.own_id) return block(booking, 'res', 'Reserved');
   const reservation = mine.find(({ id }) => id === booking.own_id);
   const canCancel = reservation && isCancellable(reservation, now);

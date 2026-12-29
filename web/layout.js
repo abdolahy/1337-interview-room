@@ -6,12 +6,12 @@ import { html } from './html.js';
 import { icon } from './icons.js';
 import { canInstall } from './install.js';
 
-const PAGES = IS_STAFF_PORTAL
-  ? [{ view: 'records', icon: 'records', label: 'Records' }]
-  : [
-    { view: 'calendar', icon: 'calendar', label: 'Calendar' },
-    { view: 'mine', icon: 'clock', label: 'My bookings' }
-  ];
+const PAGES = [
+  { view: 'calendar', icon: 'calendar', label: 'Calendar' },
+  IS_STAFF_PORTAL
+    ? { view: 'records', icon: 'records', label: 'Records' }
+    : { view: 'mine', icon: 'clock', label: 'My bookings' }
+];
 
 /** Wide screens show the icon alone, so the label is also the tooltip. */
 const navButton = (iconName, label, attributes) => html`

@@ -48,8 +48,8 @@ To get later changes, run `git pull` and start the app again.
 ### As Bocal staff
 
 1. Sign out, then choose **Sign in as staff**.
-2. The page lists who booked, and for when. Search or filter it as needed.
-3. Choose **Export CSV** to download the bookings shown.
+2. The calendar shows every booking with the login of who reserved it. Use the arrows to see past weeks.
+3. Choose **Records** in the menu for a list of all bookings, including cancelled ones. Search or filter it, or choose **Export CSV** to download it.
 
 ### Install it as an app
 

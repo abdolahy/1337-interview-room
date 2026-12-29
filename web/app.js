@@ -14,6 +14,7 @@ import { html } from './html.js';
 import { enableInstall, installApp } from './install.js';
 import { enableProfileMenuDismissal, isProfileMenuOpen, renderNav, renderProfile } from './layout.js';
 import { renderMyBookings } from './my-bookings.js';
+import { bookingsInWeek } from './records-data.js';
 import { exportCsv, NO_FILTERS, renderRecords, updateRecords } from './records.js';
 import { showRules } from './room-rules.js';
 import { demoSignIn, showSignIn, signOut } from './sign-in.js';
@@ -27,9 +28,9 @@ const PAGES = { calendar: renderCalendar, mine: renderMyBookings, records: rende
 const state = {
   me: null,
   now: null, // { day, minute } in campus time, as of the last load
-  view: IS_STAFF_PORTAL ? 'records' : 'calendar',
+  view: 'calendar',
   week: null, // Monday of the week shown
-  bookings: [], // everyone's bookings in that week, without identities
+  bookings: [], // everyone's bookings in that week; only staff get logins
   reopened: [], // time today that a no-show gave up, if this week is shown
   mine: [],
   records: [],
@@ -66,7 +67,10 @@ async function loadPage(week) {
   const { me, today, minute } = await get('session');
   const page = { me, now: { day: today, minute }, week: week ?? weekStart(today) };
   if (!canUsePortal(me)) return page;
-  if (IS_STAFF_PORTAL) return { ...page, records: (await get('staff')).rows };
+  if (IS_STAFF_PORTAL) {
+    const records = (await get('staff')).rows;
+    return { ...page, records, bookings: bookingsInWeek(records, page.week, page.now) };
+  }
 
   const [calendar, mine] = await Promise.all([get(`calendar?from=${page.week}`), get('mine')]);
   return { ...page, bookings: calendar.rows, reopened: calendar.open, mine: mine.rows };

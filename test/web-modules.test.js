@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { freeRanges } from '../web/availability.js';
 import { html } from '../web/html.js';
-import { filterRecords, toCsv } from '../web/records-data.js';
+import { bookingsInWeek, filterRecords, toCsv } from '../web/records-data.js';
 
 describe('html templates', () => {
   test('escape inserted text', () => {
@@ -87,6 +87,13 @@ describe('staff records', () => {
 
   test('can be combined with an exact day', () => {
     assert.deepEqual(idsFor({ day: '2026-06-10', status: 'cancelled' }), ['late', 'by-staff']);
+  });
+
+  test('fill the staff calendar with one week of active bookings and their logins', () => {
+    const week = bookingsInWeek(rows, '2026-06-08', now);
+    assert.deepEqual(week.map(row => row.id), ['collected', 'excused', 'attended']);
+    assert.ok(week.every(row => row.login === 'sample_student'));
+    assert.deepEqual(bookingsInWeek(rows, '2026-06-15', now).map(row => row.id), ['upcoming', 'running', 'just-ended']);
   });
 
   test('export to CSV with a heading and one line per record', () => {

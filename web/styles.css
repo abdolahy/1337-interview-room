@@ -732,7 +732,7 @@ body.signed-out .main {
 
 .cellblock span {
   display: block;
-  padding: 3px 0 2px;
+  padding-top: 1px;
   font-size: 11px;
 }
 
@@ -764,10 +764,6 @@ body.signed-out .main {
   border-color: var(--own-line);
   background: var(--own);
   color: var(--own-text);
-}
-
-.closed .cellblock:not(.open) {
-  opacity: .75;
 }
 
 .cellblock.has-x {
