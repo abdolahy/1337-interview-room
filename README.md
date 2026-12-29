@@ -1,49 +1,99 @@
 # 1337 Reservations
 
-Interview room booking for the Working Space, opposite C4. This prototype replaces requests sent manually to Bocal with a shared reservation calendar.
+Booking for the interview room in the Working Space, opposite C4. Students reserve the room on a shared calendar instead of writing to Bocal, and Bocal gets one place to see reservations and record key collection.
 
-## Run the review
+This is a **review prototype**, not an official campus service. It runs on your own computer with fictional accounts and sample bookings.
 
-Requires Node.js 22.13 or newer (Node.js 24 recommended). There are no npm dependencies and no credentials are needed.
+## Install and run
 
-```sh
-npm start
-```
+You need [Git](https://git-scm.com/) and [Node.js](https://nodejs.org/) 22.13 or newer. Check your version with `node --version`.
 
-Open [localhost:3000](http://localhost:3000). On Mac, you can also open `Start.command`.
+1. Clone the repository. It is private, so your GitHub account must have been given access.
 
-- **Student:** select **Sign in as student**, drag across the calendar, and confirm a reservation.
-- **Staff:** select **Sign in as staff** to see the reservation records. Record key collection from 30 minutes before an interview. The most recent collection identifies the last recorded key holder, not a guarantee of the key's current physical location.
+   ```sh
+   git clone https://github.com/abdolahy/1337-interview-room.git
+   cd 1337-interview-room
+   ```
 
-The room is available every day. Same-day bookings and overlapping reservations are rejected by the server. Existing bookings appear in red without identifying the student. Bocal notice is recorded automatically when a booking is created. Staff can view the activity for each reservation and export the records.
+   With an SSH key on GitHub, use `git@github.com:abdolahy/1337-interview-room.git` instead.
 
-The local review uses fictional accounts and a sample booking. The application stores local demo data in `.data/`. Stop the server before removing that folder to reset the demo.
+2. Start the app. There are no packages to install and no credentials to set, so you can skip `npm install`.
 
-## Project structure
+   ```sh
+   npm start
+   ```
 
-| Path | Responsibility |
+3. Open [localhost:3000](http://localhost:3000). Press `Ctrl+C` in the terminal to stop the app.
+
+On a Mac you can double-click `Start.command` instead of steps 2 and 3.
+
+| Command | What it does |
 | --- | --- |
-| `web/` | HTML, styles, and student and Bocal interfaces |
-| `worker/index.js` | HTTP routes and access checks |
-| `worker/auth.js` | 42 OAuth and isolated demo sessions |
-| `worker/bookings.js` | Shared database access and atomic reservation creation |
-| `worker/core.js` | Date validation, Casablanca time and HTTP helpers |
-| `worker/discord.js` | Signed Discord interactions and reminder delivery |
-| `drizzle/` | Ordered SQLite/D1 migrations |
-| `scripts/` | Local review server, page build and automated tests |
+| `npm start` | Builds and starts the app |
+| `PORT=3001 npm start` | Uses another port if 3000 is taken (macOS and Linux) |
+| `npm test` | Runs the automated tests |
+| `npm run discord:register` | Registers the optional [Discord commands](discord-app/README.md) |
+| `npm run reset` | Deletes the local review data. Stop the app first |
 
-Run the tests with:
+To get later changes, run `git pull` and start the app again.
 
-```sh
-npm test
-```
+## Try it
 
-The page is assembled from `web/` automatically before testing or starting. Generated output is ignored by Git.
+### As a student
 
-## Deployment considerations
+1. Choose **Sign in as student**.
+2. Drag across free time on the calendar, or choose **Reserve the room**.
+3. Accept the room rules and confirm. Your booking appears on the calendar and in **My bookings**, where you can cancel it.
 
-This is a review prototype, not an official campus deployment. The local server binds to loopback only and simulates the outer authentication gate. Never expose it to the network. Real OAuth and Discord access are disabled for local review.
+### As Bocal staff
 
-For a production deployment, Bocal must approve the service and verify the 42 callback and staff authorization with actual test accounts. Use the verified 42 staff flag and campus membership, never a user-supplied role. Student identities remain restricted to staff records. Notification timestamps record when the booking was entered in those records; external delivery requires a configured and tested staff webhook. Physical key returns are not tracked.
+1. Sign out, then choose **Sign in as staff**.
+2. Search or filter the reservation records.
+3. Choose **Collect key** on today's sample interview to record the handover.
+4. Choose **Activity** to see the history of a reservation, or **Export CSV** to download the records.
 
-The optional Discord integration is described in [discord-app/README.md](discord-app/README.md). It has no access to the student directory or Discord message history and is not connected to the real campus server. Credentials, runtime databases and production deployment metadata are not included.
+### Install it as an app
+
+In Chrome or Edge, choose **Install app** in the menu. In Safari on a Mac, use **File > Add to Dock**. The site then opens in its own window from its own icon. Installing on a phone needs the site to be hosted online with HTTPS, so it does not work from `localhost` on another device.
+
+### Start again
+
+To start again with fresh sample data, stop the server and run `npm run reset`.
+
+## Room rules in the app
+
+- Bookings are made at least one calendar day ahead, except for time released by a no-show, in 15-minute steps, at any time of day.
+- Two bookings can never overlap. The first one confirmed gets the room.
+- Students see that a time is taken, but not by whom. Only staff see names.
+- The app never asks for an email or other personal details. It stores the Intra login and the booking.
+- Bocal's notice is recorded automatically with each booking.
+- A key can be recorded as collected from 30 minutes before the interview until it ends.
+- A booking can be cancelled until it starts, unless the key has been collected.
+
+### No-shows and late changes
+
+| Situation | What happens |
+| --- | --- |
+| The key is not collected within 15 minutes of the start | The booking is recorded as a **no-show**, and other students can book the rest of the time that day |
+| The student arrives late | Staff can still record the key until the interview ends, which clears the no-show, unless someone else has booked the time |
+| The student came but the key was not recorded | Staff choose **Correct**, then **Student attended** |
+| The student had a good reason | Staff choose **Correct**, then **Excuse absence** |
+| The student cancels on the interview day | Recorded as a **late cancellation** |
+
+Staff see each student's totals in the records. Nobody is blocked from booking.
+
+## Questions for Bocal
+
+These need a decision before any real use:
+
+- **Approval and hosting:** may the service run for the campus, and where?
+- **Key returns:** the app records when a key is collected, not when it is returned. Should staff record returns too?
+- **No-shows:** is 15 minutes the right limit, and should repeated no-shows block new bookings?
+- **Booking limits:** there is no maximum length or number of bookings per student. Is one needed?
+- **Data retention:** how long should reservation records be kept?
+- **Discord:** may students book from Discord? Their Intra login cannot be verified there, so staff would check it at key collection.
+
+## Documentation
+
+- [Technical guide](docs/TECHNICAL.md): technologies, structure, data, security, tests and deployment
+- [Discord integration](discord-app/README.md): how to book from Discord and set up the bot
