@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import worker from '../worker/index.js';
-const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('../drizzle/0000_rooms.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0001_intra_auth.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0002_demo.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0003_handover_actors.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0004_discord.sql',import.meta.url),'utf8'));
+const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('../drizzle/0000_rooms.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0001_intra_auth.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0002_demo.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0003_handover_actors.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0004_discord.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0005_automatic_notice.sql',import.meta.url),'utf8'));
 const env={DB:{prepare(s){return{bind(...args){const st=sql.prepare(s);return{async first(){return st.get(...args)||null},async all(){return{results:st.all(...args)}},async run(){return{meta:{changes:st.run(...args).changes}}}}}}}}};
 const root='https://room.test';
 const headers=(uid,email)=>({'oai-authenticated-user-id':uid,'oai-authenticated-user-email':email,'origin':root,'content-type':'application/json'});
@@ -22,7 +22,7 @@ assert.equal((await req('open',staff,{day,start:600,end:720}))[0],404);
 assert.equal((await req('book',student,{day:s.today,start:600,end:645,agree:true}))[0],400);
 assert.equal((await req('book',student,{day,start:600,end:645,agree:false}))[0],400);
 
-const [code,res]=await req('book',student,{day,start:600,end:645,agree:true});assert.equal(code,200);
+const [code,res]=await req('book',student,{day,start:600,end:645,agree:true});assert.equal(code,200);assert.ok(sql.prepare('SELECT notified_at FROM reservations WHERE id=?').get(res.id).notified_at);
 assert.equal((await req('book',other,{day,start:630,end:675,agree:true}))[0],409);
 assert.equal((await req('close',staff,{day,start:600,end:645}))[0],404);
 const [,anon]=await req('calendar?from='+day,other);assert.deepEqual(Object.keys(anon.rows[0]).sort(),['day','end','own_id','start']);assert.equal(anon.rows[0].own_id,null);assert.equal(anon.slots.length,672);assert.equal(anon.slots[0].minute,0);assert.equal(anon.slots.at(-1).minute,1425);

@@ -1,46 +1,49 @@
-# 1337 Reservations — staff review
+# 1337 Reservations
 
-A private prototype for the interview room in the Working Space, opposite C4. It includes an interactive weekly calendar, student reservations, and a separate Bocal portal for slot management and auditable key-handling records.
+Interview room booking for the Working Space, opposite C4. This prototype replaces requests sent manually to Bocal with a shared reservation calendar.
 
-## Run on a Mac (or Linux)
+## Run the review
 
-Requirements: Git and Node.js 22.13 or newer (Node.js 24 recommended). No npm dependencies, API credentials, or cloud service are needed to run the local review.
-
-From the extracted folder:
+Requires Node.js 22.13 or newer (Node.js 24 recommended). There are no npm dependencies and no credentials are needed.
 
 ```sh
-npm test
 npm start
 ```
 
-Open http://localhost:3000. The server binds only to the loopback interface and is intended for local review, not deployment.
+Open [localhost:3000](http://localhost:3000). On Mac, you can also open `Start.command`.
 
-- **Student:** click “Sign in as teststudent”. Drag through green availability to select a range and confirm.
-- **Staff:** open http://localhost:3000/staff and click “Sign in as staff”. Review consolidated reservation records, including key handovers and per-booking activity, The room is always available for advance reservations, so staff do not open or close slots.
+- **Student:** select **Sign in as student**, drag across the calendar, and confirm a reservation.
+- **Staff:** select **Sign in as staff** to see the reservation records. Record key collection from 30 minutes before an interview. The most recent collection identifies the last recorded key holder, not a guarantee of the key's current physical location.
 
-The first local startup adds a fictional sample reservation for the next day, so the calendar can be reviewed immediately. Green means available, red means someone else's booking, purple means your own reservation, and gray means unavailable. The × controls cancel your own future reservation or staff can cancel eligible bookings directly in records. Use the ! button for room rules and the My bookings tab for upcoming and historical reservations. All test information is stored in a local SQLite database under `.data/`; it is not committed. To reset the demo, stop the server and remove the local `.data/` folder.
+The room is available every day. Same-day bookings and overlapping reservations are rejected by the server. Existing bookings appear in red without identifying the student. Bocal notice is recorded automatically when a booking is created. Staff can view the activity for each reservation and export the records.
 
-## Rules and security
+The local review uses fictional accounts and a sample booking. The application stores local demo data in `.data/`. Stop the server before removing that folder to reset the demo.
 
-- Booking requires a date, start/end time, and acceptance of the room rules.
-- Same-day bookings and overlapping reservations are rejected on the backend.
-- Students see anonymous occupied time; staff can see the student's login and the complete booking/notice/key collection/return record.
-- Notify Bocal the day before the interview. Staff record key collection from 30 minutes before and record return after the interview.
-- The production-oriented Worker has independent test and live availability/reservation tables.
-- The local adapter deliberately simulates the reviewer's outer authentication. **Do not deploy it publicly.**
+## Project structure
 
-## Project layout
+| Path | Responsibility |
+| --- | --- |
+| `web/` | HTML, styles, and student and Bocal interfaces |
+| `worker/index.js` | HTTP routes and access checks |
+| `worker/auth.js` | 42 OAuth and isolated demo sessions |
+| `worker/bookings.js` | Shared database access and atomic reservation creation |
+| `worker/core.js` | Date validation, Casablanca time and HTTP helpers |
+| `worker/discord.js` | Signed Discord interactions and reminder delivery |
+| `drizzle/` | Ordered SQLite/D1 migrations |
+| `scripts/` | Local review server, page build and automated tests |
 
-- `worker/index.js` — server-side authorization, booking APIs, and responsive browser interface.
-- `drizzle/` — ordered SQLite/D1 migrations.
-- `scripts/local-server.mjs` — loopback-only local Node/SQLite review adapter.
-- `scripts/test*.mjs` — automated tests of booking conflicts, role separation, demo isolation, and mocked OAuth.
+Run the tests with:
 
-## Production status
+```sh
+npm test
+```
 
-This is a prototype for review, not an official 1337 campus deployment. The 42 OAuth integration is present as code but deliberately disabled in this local demo. Live OAuth must be verified end-to-end, including the registered callback, real student eligibility and token rotation, before campus rollout. The local demo has no real student accounts, deployment credentials, host project IDs, or real reservation records. Production sign-in automatically recognizes staff through the verified 42 staff flag and 1337 campus membership; no manual invitations are needed. Institutional approval and live role checks are still required before rollout.
+The page is assembled from `web/` automatically before testing or starting. Generated output is ignored by Git.
 
-### Discord alternative (review only)
-See [discord-app/README.md](discord-app/README.md) for the optional signed interaction endpoint, guild command registration and encrypted DM reminder job. It shares the same availability and bookings; it does not read Discord messages, the Intra directory, or other students' records. Disabled by default, and no real Discord app has been installed. Testing uses synthetic events.
+## Deployment considerations
 
-Students and staff can sign out via the account menu in the header. Students have light/dark mode and an Other useful links dialog with Attendo, Supervisor and Tobis. Theme preferences are stored locally in the browser. Links open in a new tab.
+This is a review prototype, not an official campus deployment. The local server binds to loopback only and simulates the outer authentication gate. Never expose it to the network. Real OAuth and Discord access are disabled for local review.
+
+For a production deployment, Bocal must approve the service and verify the 42 callback and staff authorization with actual test accounts. Use the verified 42 staff flag and campus membership, never a user-supplied role. Student identities remain restricted to staff records. Notification timestamps record when the booking was entered in those records; external delivery requires a configured and tested staff webhook. Physical key returns are not tracked.
+
+The optional Discord integration is described in [discord-app/README.md](discord-app/README.md). It has no access to the student directory or Discord message history and is not connected to the real campus server. Credentials, runtime databases and production deployment metadata are not included.

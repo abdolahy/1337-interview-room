@@ -33,8 +33,7 @@ if(!db.prepare("SELECT 1 FROM profiles WHERE uid='demo:sample'").get()){
   for(const [uid,login,role] of [['demo:staff','teststaff','staff'],['demo:student','teststudent','student'],['demo:sample','sample_student','student']]){
    db.prepare('INSERT OR IGNORE INTO profiles(uid,email,login,intra_login,role,approved,created_at) VALUES(?,?,?,?,?,1,?)').run(uid,login+'@example.invalid',uid,login,role,ts);
   }
-  for(let minute=9*60;minute<12*60;minute+=15)db.prepare('INSERT OR IGNORE INTO demo_availability(day,minute) VALUES(?,?)').run(tomorrow,minute);
-  db.prepare('INSERT INTO demo_reservations(id,uid,day,start,end,created_at) VALUES(?,?,?,?,?,?)').run('sample-booking','demo:sample',tomorrow,10*60,10*60+45,ts);
+  db.prepare('INSERT INTO demo_reservations(id,uid,day,start,end,created_at,notified_at) VALUES(?,?,?,?,?,?,?)').run('sample-booking','demo:sample',tomorrow,10*60,10*60+45,ts,ts);
   db.exec('COMMIT');
  }catch(e){db.exec('ROLLBACK');throw e;}
 }

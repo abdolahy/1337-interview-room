@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../worker/index.js';
 const db=new DatabaseSync(':memory:');
-for(const f of ['0000_rooms.sql','0001_intra_auth.sql','0002_demo.sql','0003_handover_actors.sql','0004_discord.sql'])db.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
+for(const f of ['0000_rooms.sql','0001_intra_auth.sql','0002_demo.sql','0003_handover_actors.sql','0004_discord.sql','0005_automatic_notice.sql'])db.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
 const DB={prepare(s){return{bind(...args){const st=db.prepare(s);return {async first(){return st.get(...args)||null},async all(){return {results:st.all(...args)}},async run(){return {meta:{changes:st.run(...args).changes}}}}}}},async batch(statements){for(const s of statements)await s.run()}};
 const base='https://rooms.example', env={DB,INTRA42_CLIENT_ID:'mock_client',INTRA42_CLIENT_SECRET:'mock_secret',INTRA42_REDIRECT_URI:base+'/auth/42/callback',INITIAL_STAFF_EMAIL:'owner@example.com'};
 const request=(path,headers={},data)=>worker.fetch(new Request(base+path,{headers:{...headers,...(data?{'content-type':'application/json',origin:base}:{})},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined}),env);
