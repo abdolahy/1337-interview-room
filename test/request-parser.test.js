@@ -11,7 +11,7 @@ const parse = (changes = {}) => {
 };
 
 test('the example shown to students is itself valid', () => {
-  assert.deepEqual(parseRequest(REQUEST_EXAMPLE, NOW), {
+  assert.deepEqual(parseRequest(REQUEST_EXAMPLE.replace('yourlogin', 'studentlogin'), NOW), {
     login: 'studentlogin', day: '2026-12-30', start: 960, end: 1020
   });
 });

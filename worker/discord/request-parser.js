@@ -6,7 +6,8 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 /** An optional first line such as 'hello @someone', or only the mention. */
 const GREETING = /^(?:(?:hello|hi)(?:\s+<@[!&]?\d+>)?|<@[!&]?\d+>)$/i;
 
-export const REQUEST_EXAMPLE = 'studentlogin\n4:00pm -> 5:00pm\n1hr\n30 dec 2026';
+const EXAMPLE_LOGIN = 'yourlogin';
+export const REQUEST_EXAMPLE = `${EXAMPLE_LOGIN}\n4:00pm -> 5:00pm\n1hr\n30 dec 2026`;
 
 /** '4:00pm', '4pm' or '16:00' -> minutes since midnight, or null. */
 function parseTime(text) {
@@ -60,6 +61,7 @@ export function parseRequest(text, now) {
   const [start, end] = times.length === 2 ? times.map(parseTime) : [null, null];
   const day = parseDate(date, now.day);
 
+  if (login === EXAMPLE_LOGIN) return { error: `Replace "${EXAMPLE_LOGIN}" with your own Intra login.` };
   if (!/^[a-z][a-z0-9_-]{1,19}$/.test(login)) return { error: 'Enter your own valid Intra login.' };
   if (!day) return { error: 'Enter a valid date, e.g. 30 dec 2026 or 2026-12-30.' };
   const dayError = bookableDayError(day, now);

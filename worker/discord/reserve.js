@@ -16,17 +16,12 @@ export async function reserveFromText(env, { discordId, requestId, text }) {
   if (request.error) return request.error;
   if (!isDiscordId(requestId)) return 'Invalid request.';
 
-  // The first login a Discord account submits stays with it.
   const uid = await ownerUid(env, discordId);
   const createdAt = new Date().toISOString();
-  await run(
-    `INSERT OR IGNORE INTO profiles(uid, login, intra_login, role, approved, created_at)
-     VALUES (?, ?, ?, 'student', 0, ?)`,
-    uid, uid, request.login, createdAt
-  );
-  const owner = await first('SELECT intra_login FROM profiles WHERE uid = ?', uid);
-  if (owner?.intra_login !== request.login) {
-    return 'This account already uses a different login. Ask Bocal to correct it.';
+  const login = await linkLogin({ first, run }, { uid, login: request.login, createdAt });
+  if (login !== request.login) {
+    return `Your Discord account has a reservation under the login "${login}", so it can only book as "${login}". `
+      + 'If that login is wrong, cancel its reservation with /room-cancel, then book again with the right one.';
   }
 
   const id = `discord-${requestId}`;
@@ -51,4 +46,20 @@ export async function reserveFromText(env, { discordId, requestId, text }) {
       ? 'A private DM reminder is scheduled one hour before your interview. Your encrypted delivery ID is removed afterward.'
       : 'Private reminders are not enabled yet.')
   ].join('\n');
+}
+
+/**
+ * Links a Discord account to an Intra login and returns the login it is linked to.
+ * The link can change only while the account has no reservation, apart from cancelled
+ * ones, so that nobody books under several names.
+ */
+async function linkLogin({ first, run }, { uid, login, createdAt }) {
+  await run(
+    `INSERT INTO profiles(uid, login, intra_login, role, approved, created_at)
+     VALUES (?, ?, ?, 'student', 0, ?)
+     ON CONFLICT(uid) DO UPDATE SET intra_login = excluded.intra_login
+     WHERE NOT EXISTS (SELECT 1 FROM reservations WHERE uid = excluded.uid AND cancelled_at IS NULL)`,
+    uid, uid, login, createdAt
+  );
+  return (await first('SELECT intra_login FROM profiles WHERE uid = ?', uid)).intra_login;
 }

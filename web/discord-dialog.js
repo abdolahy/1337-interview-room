@@ -9,7 +9,7 @@ export function showDiscord() {
     <p>1. Choose Add to Discord, then add the app to your account and authorize it.</p>
     <p>2. In any Discord chat, type <strong>/reserve</strong> and send it.</p>
     <p>3. Fill in the form with your Intra login, time, duration and date, one on each line:</p>
-    <pre class="example">studentlogin
+    <pre class="example">yourlogin
 4:00pm -> 5:00pm
 1hr
 30 dec</pre>

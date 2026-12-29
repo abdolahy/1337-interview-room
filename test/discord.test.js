@@ -83,11 +83,31 @@ test('a submission that Discord delivers twice is booked once', async t => {
   assert.equal(countRows(site, 'demo_reservations'), 1);
 });
 
-test('a Discord account keeps the first login it submits', async t => {
+test('a wrong login can be corrected after cancelling, or when nothing was booked', async t => {
+  const site = createDiscordSite(t);
+  addProfile(site, { uid: 'web' });
+  addReservation(site, { id: 'web', uid: 'web', day: TOMORROW, start: 13 * 60, end: 14 * 60 });
+  const taken = await site.reserve(request(TOMORROW, { login: 'typo', range: '1pm -> 2pm' }));
+  assert.match(taken.content, /unavailable/);
+
+  assert.match((await site.reserve(request(TOMORROW))).content, /^Reserved/);
+  const { id } = site.sqlite.prepare("SELECT id FROM demo_reservations WHERE uid <> 'web'").get();
+  await site.command('room-cancel', id);
+  assert.match((await site.reserve(request(TOMORROW, { login: 'rightlogin' }))).content, /^Reserved/);
+  assert.equal(site.sqlite.prepare("SELECT intra_login FROM profiles WHERE uid <> 'web'").get().intra_login, 'rightlogin');
+});
+
+test('the login from the example cannot be booked by mistake', async t => {
+  const site = createDiscordSite(t);
+  assert.match((await site.reserve(request(TOMORROW, { login: 'yourlogin' }))).content, /Replace "yourlogin"/);
+  assert.equal(countRows(site, 'profiles'), 0);
+});
+
+test('a Discord account with a reservation keeps its login', async t => {
   const site = createDiscordSite(t);
   await site.reserve(request(TOMORROW));
   const reply = await site.reserve(request(TOMORROW, { login: 'someoneelse', range: '1pm -> 2pm' }));
-  assert.match(reply.content, /different login/);
+  assert.match(reply.content, /can only book as "studentlogin"/);
 });
 
 test('no readable Discord ID is stored', async t => {

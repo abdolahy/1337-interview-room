@@ -8,7 +8,7 @@ Send the bot a direct message, or mention it in a server:
 
 ```text
 hello @the-bot
-studentlogin
+yourlogin
 4:00pm -> 5:00pm
 1hr
 30 dec
@@ -29,7 +29,7 @@ Command replies are private. In a server, a written message and its reply are vi
 ## Limits to know
 
 - **Logins are not verified.** Discord cannot confirm an Intra login, so staff records mark these bookings "Discord, unverified". Staff should check the student's identity at key collection.
-- A Discord account keeps the first login it submits. Only Bocal can correct it.
+- A Discord account books under one login. To correct a wrong one, cancel its upcoming reservations with `/room-cancel` and book again. After an interview has taken place, the login can no longer change.
 - Discord bookings are not linked to the student's website account. Cancel them in Discord or ask staff.
 - Anyone who adds the app can book. Use the optional settings below to limit it to a server, channel or role.
 - The bot is online only while the app is running.
