@@ -1,47 +1,182 @@
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
-import worker from '../worker/index.js';
-const db=new DatabaseSync(':memory:');
-for(const f of ['0000_rooms.sql','0001_intra_auth.sql','0002_demo.sql','0003_handover_actors.sql','0004_discord.sql','0005_automatic_notice.sql'])db.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
-const DB={prepare(s){return{bind(...args){const st=db.prepare(s);return {async first(){return st.get(...args)||null},async all(){return {results:st.all(...args)}},async run(){return {meta:{changes:st.run(...args).changes}}}}}}},async batch(statements){for(const s of statements)await s.run()}};
-const base='https://rooms.example', env={DB,INTRA42_CLIENT_ID:'mock_client',INTRA42_CLIENT_SECRET:'mock_secret',INTRA42_REDIRECT_URI:base+'/auth/42/callback',INITIAL_STAFF_EMAIL:'owner@example.com'};
-const request=(path,headers={},data)=>worker.fetch(new Request(base+path,{headers:{...headers,...(data?{'content-type':'application/json',origin:base}:{})},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined}),env);
-const owner={'x-room-portal':'staff','oai-authenticated-user-id':'staff','oai-authenticated-user-email':'owner@example.com'}, intruder={'x-room-portal':'staff','oai-authenticated-user-id':'intruder','oai-authenticated-user-email':'intruder@example.com'};
-assert.equal((await request('/api/register',intruder,{staff:true,login:'intruder'})).status,403);
-assert.equal((await request('/api/register',owner,{staff:true,login:'acharik'})).status,200);
-assert.equal((await request('/api/session')).status,401);
-assert.equal((await request('/api/session',{...owner,'x-room-portal':'student'})).status,401);
-assert.equal((await request('/api/calendar?from=2027-01-01',intruder)).status,403);
-const start=await request('/auth/42/start');assert.equal(start.status,303);
-const target=new URL(start.headers.get('location')), state=target.searchParams.get('state');assert.equal(target.origin,'https://api.intra.42.fr');assert.equal(target.searchParams.get('scope'),'public');assert.equal(state.length,64);
-const cookie=start.headers.get('set-cookie').split(';')[0];
-assert.equal((await request('/auth/42/callback?code=mock&state='+state)).headers.get('location'),'/?auth_error=invalid_state');
-const realFetch=globalThis.fetch;let user={id:42,login:'acharik',email:'student@42.fr',kind:'student','staff?':false,campus:[{name:'1337 Benguerir',country:'Morocco'}]};
-globalThis.fetch=async (url,opts)=>{if(url.endsWith('/oauth/token')){assert.equal(opts.body.get('client_secret'),'mock_secret');return Response.json({access_token:'mock_access'});}if(url.endsWith('/v2/me')){assert.equal(opts.headers.authorization,'Bearer mock_access');return Response.json(user);}throw Error('Unexpected request')};
-const done=await request('/auth/42/callback?code=mock&state='+state,{cookie});assert.equal(done.headers.get('location'),'/');
-const valid=done.headers.getSetCookie().find(c=>c.startsWith('__Host-reservation42=')).split(';')[0];const student={cookie:valid,'x-room-portal':'student'};
-const ses=await (await request('/api/session',student)).json();assert.equal(ses.me.login,'acharik');assert.equal(ses.me.role,'student');assert.equal(ses.me.approved,1);assert.equal(ses.provider,'42');
-assert.equal((await request('/api/staff',student)).status,403);
-const day=new Date(Date.parse(ses.today+'T12:00Z')+86400000).toISOString().slice(0,10);
-assert.equal((await request('/api/open',owner,{day,start:600,end:660})).status,404);
-assert.equal((await request('/api/book',student,{day,start:600,end:645,agree:true})).status,200);
-assert.equal((await request('/api/book',student,{day:ses.today,start:600,end:645,agree:true})).status,400);
-assert.equal((await request('/api/book',owner,{day,start:645,end:660,agree:true})).status,403);
-user={...user,id:43,login:'external',campus:[{name:'Paris',country:'France'}]};assert.equal((await request('/auth/42/callback?code=mock&state='+state,{cookie})).headers.get('location'),'/?auth_error=campus_required');
-// A verified 1337 staff member requires no invitation or approval.
-const staffStart=await request('/auth/42/start?role=staff'),staffState=new URL(staffStart.headers.get('location')).searchParams.get('state');
-const staffStateCookie=staffStart.headers.getSetCookie().map(c=>c.split(';')[0]).join('; ');
-user={id:44,login:'bocalstaff',email:'staff42@example.invalid',kind:'admin','staff?':true,'active?':true,campus:[{name:'1337 Benguerir',country:'Morocco'}]};
-const staffDone=await request('/auth/42/callback?code=mock&state='+staffState,{cookie:staffStateCookie});assert.equal(staffDone.headers.get('location'),'/staff');
-const staffToken=staffDone.headers.getSetCookie().find(c=>c.startsWith('__Host-reservation42=')).split(';')[0];
-const verifiedStaff={cookie:staffToken,'x-room-portal':'staff'};
-const verifiedSession=await(await request('/api/session',verifiedStaff)).json();assert.equal(verifiedSession.me.role,'staff');assert.equal(verifiedSession.me.approved,1);
-assert.equal((await request('/api/staff',verifiedStaff)).status,200);
-assert.equal((await request('/api/book',verifiedStaff,{day,start:645,end:660,agree:true})).status,403);
-assert.equal((await request('/api/staff',{cookie:valid,'x-room-portal':'staff'})).status,401);
-user={...user,'staff?':false,kind:'student'};assert.equal((await request('/auth/42/callback?code=mock&state='+staffState,{cookie:staffStateCookie})).headers.get('location'),'/?auth_error=staff_required');
-user={...user,'staff?':true,kind:'admin',campus:[{name:'Paris',country:'France'}]};assert.equal((await request('/auth/42/callback?code=mock&state='+staffState,{cookie:staffStateCookie})).headers.get('location'),'/?auth_error=campus_required');
-globalThis.fetch=realFetch;
-const out=await worker.fetch(new Request(base+'/auth/42/logout',{method:'POST',headers:{origin:base,cookie:valid}}),env);assert.equal(out.status,204);assert.equal((await request('/api/session',student)).status,401);
-console.log('Passed: OAuth state validation, identity mapping, 1337 campus verification, automatic booking, duplicate student/staff login isolation, logout, and unauthorized staff blocking.');
+import { test } from 'node:test';
+import {
+  addProfile, ORIGIN, OWNER, OWNER_EMAIL, TODAY, TOMORROW,
+  cookiePair, createSite, platformHeaders, setCampusTime
+} from './helpers.js';
+
+const INTRA_ENV = {
+  INTRA42_CLIENT_ID: 'mock_client',
+  INTRA42_CLIENT_SECRET: 'mock_secret',
+  INTRA42_REDIRECT_URI: `${ORIGIN}/auth/42/callback`,
+  INITIAL_STAFF_EMAIL: OWNER_EMAIL
+};
+const CAMPUS = [{ name: '1337 Benguerir', country: 'Morocco' }];
+const PARIS = [{ name: 'Paris', country: 'France' }];
+const STUDENT = {
+  id: 42, login: 'samplelogin', email: 'student@example.invalid', kind: 'student', 'staff?': false, campus: CAMPUS
+};
+const STAFF = {
+  id: 44, login: 'bocalstaff', email: 'staff@example.invalid', kind: 'admin',
+  'staff?': true, 'active?': true, campus: CAMPUS
+};
+const BOOKING = { day: TOMORROW, start: 600, end: 645, agree: true };
+const OWNER_IN_STAFF_PORTAL = { ...OWNER, 'x-room-portal': 'staff' };
+
+/** Answers the two requests that the sign-in makes to 42 Intra. */
+function mockIntra(t, user) {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    if (url === 'https://api.intra.42.fr/oauth/token') {
+      assert.equal(options.body.get('client_secret'), 'mock_secret');
+      return Response.json({ access_token: 'mock_access' });
+    }
+    assert.equal(url, 'https://api.intra.42.fr/v2/me');
+    assert.equal(options.headers.authorization, 'Bearer mock_access');
+    return Response.json(user);
+  });
+}
+
+/** Goes through the whole sign-in: { location, headers } with the session, if any. */
+async function signIn(t, site, user, portal = 'student') {
+  mockIntra(t, user);
+  const start = await site.get(`/auth/42/start?role=${portal}`);
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const cookie = start.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  const done = await site.get(`/auth/42/callback?code=mock&state=${state}`, { cookie });
+  return {
+    location: done.headers.get('location'),
+    headers: { cookie: cookiePair(done, '__Host-reservation42'), 'x-room-portal': portal }
+  };
+}
+
+test('sign-in redirects to 42 Intra with a random state and the public scope', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const response = await site.get('/auth/42/start');
+  const target = new URL(response.headers.get('location'));
+  assert.equal(response.status, 303);
+  assert.equal(target.origin, 'https://api.intra.42.fr');
+  assert.equal(target.searchParams.get('scope'), 'public');
+  assert.match(target.searchParams.get('state'), /^[a-f0-9]{64}$/);
+});
+
+test('a callback without the matching state cookie is rejected', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const start = await site.get('/auth/42/start');
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const response = await site.get(`/auth/42/callback?code=mock&state=${state}`);
+  assert.equal(response.headers.get('location'), '/?auth_error=invalid_state');
+});
+
+test('sign-in reports when 42 Intra is not configured', async t => {
+  const site = createSite(t);
+  const response = await site.get('/auth/42/start');
+  assert.equal(response.headers.get('location'), '/?auth_error=not_configured');
+});
+
+test('sign-in reports when 42 Intra refuses the code', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const start = await site.get('/auth/42/start');
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const cookie = cookiePair(start, '__Host-reservation-state');
+  t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 401 }));
+  const response = await site.get(`/auth/42/callback?code=mock&state=${state}`, { cookie });
+  assert.equal(response.headers.get('location'), '/?auth_error=token_failed');
+});
+
+test('a campus student is approved automatically and can book', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const student = await signIn(t, site, STUDENT);
+  assert.equal(student.location, '/');
+
+  const { me, provider } = await (await site.get('/api/session', student.headers)).json();
+  assert.deepEqual([me.login, me.role, me.approved, provider], ['samplelogin', 'student', 1, '42']);
+  assert.equal((await site.post('/api/book', student.headers, BOOKING)).status, 200);
+  assert.equal((await site.post('/api/book', student.headers, { ...BOOKING, day: TODAY })).status, 400);
+});
+
+test('a student session opens neither staff records nor the staff portal', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const { headers } = await signIn(t, site, STUDENT);
+  assert.equal((await site.get('/api/staff', headers)).status, 403);
+  assert.equal((await site.get('/api/staff', { ...headers, 'x-room-portal': 'staff' })).status, 401);
+});
+
+test('campus staff need no invitation and cannot book', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const staff = await signIn(t, site, STAFF, 'staff');
+  assert.equal(staff.location, '/staff');
+
+  const { me } = await (await site.get('/api/session', staff.headers)).json();
+  assert.deepEqual([me.role, me.approved], ['staff', 1]);
+  assert.equal((await site.get('/api/staff', staff.headers)).status, 200);
+  assert.equal((await site.post('/api/book', staff.headers, BOOKING)).status, 403);
+});
+
+test('a student cannot sign in through the staff page', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const { location } = await signIn(t, site, STUDENT, 'staff');
+  assert.equal(location, '/?auth_error=staff_required');
+});
+
+test('people from other campuses and inactive accounts are rejected', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const attempts = [
+    [{ ...STUDENT, campus: PARIS }, 'student'],
+    [{ ...STAFF, campus: PARIS }, 'staff'],
+    [{ ...STUDENT, 'active?': false }, 'student']
+  ];
+  for (const [user, portal] of attempts) {
+    assert.equal((await signIn(t, site, user, portal)).location, '/?auth_error=campus_required');
+  }
+});
+
+test('a platform identity without 42 sign-in cannot act as a student', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const visitor = { ...platformHeaders('visitor'), 'x-room-portal': 'staff' };
+  assert.equal((await site.get('/api/session')).status, 401);
+  assert.equal((await site.get('/api/session', OWNER)).status, 401);
+  assert.equal((await site.get(`/api/calendar?from=${TODAY}`, visitor)).status, 403);
+
+  addProfile(site, { uid: 'owner', role: 'staff' });
+  assert.equal((await site.post('/api/book', OWNER_IN_STAFF_PORTAL, BOOKING)).status, 403);
+});
+
+test('a staff profile and a 42 student may share the same login', async t => {
+  const site = createSite(t, INTRA_ENV);
+  addProfile(site, { uid: 'owner', login: STUDENT.login, role: 'staff' });
+  const student = await signIn(t, site, STUDENT);
+  const roleOf = async headers => (await (await site.get('/api/session', headers)).json()).me.role;
+  assert.equal(await roleOf(student.headers), 'student');
+  assert.equal(await roleOf(OWNER_IN_STAFF_PORTAL), 'staff');
+});
+
+test('signing out ends the session', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const { headers } = await signIn(t, site, STUDENT);
+  assert.equal((await site.post('/auth/42/logout', headers)).status, 204);
+  assert.equal((await site.get('/api/session', headers)).status, 401);
+});
+
+test('another website cannot sign a user out', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const { headers } = await signIn(t, site, STUDENT);
+  const response = await site.post('/auth/42/logout', { ...headers, origin: 'https://evil.test' });
+  assert.equal(response.status, 403);
+  assert.equal((await site.get('/api/session', headers)).status, 200);
+});
+
+test('a session expires after twelve hours', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const { headers } = await signIn(t, site, STUDENT);
+  setCampusTime(t, TODAY, 1439);
+  assert.equal((await site.get('/api/session', headers)).status, 200);
+  setCampusTime(t, TOMORROW, 0);
+  assert.equal((await site.get('/api/session', headers)).status, 401);
+});
+
+test('the email that Intra sends is neither stored nor returned', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const { headers } = await signIn(t, site, STUDENT);
+  assert.equal(site.sqlite.prepare('SELECT email FROM profiles').get().email, '');
+  assert.doesNotMatch(await (await site.get('/api/session', headers)).text(), /email|@/);
+});

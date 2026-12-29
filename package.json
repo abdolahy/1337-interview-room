@@ -7,10 +7,12 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "node scripts/build-page.mjs",
+    "build": "node scripts/build.mjs",
     "prestart": "npm run build",
-    "start": "node scripts/local-server.mjs",
+    "start": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/local-server.mjs",
     "pretest": "npm run build",
-    "test": "node scripts/test.mjs && node scripts/test-oauth.mjs && node scripts/test-demo.mjs && node scripts/test-discord.mjs"
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
+    "reset": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/reset.mjs",
+    "discord:register": "node --env-file-if-exists=.env discord-app/register.mjs"
   }
 }

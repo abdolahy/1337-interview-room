@@ -1,27 +1,129 @@
 import assert from 'node:assert/strict';
-import {DatabaseSync} from 'node:sqlite';
-import {readFileSync,readdirSync} from 'node:fs';
-import worker from '../worker/index.js';
-const db=new DatabaseSync(':memory:');for(const f of readdirSync(new URL('../drizzle/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort())db.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
-const DB={prepare(s){return{bind(...a){const st=db.prepare(s);return{async first(){return st.get(...a)||null},async all(){return{results:st.all(...a)}},async run(){return{meta:{changes:st.run(...a).changes}}}}}}}};
-const keys=await crypto.subtle.generateKey('Ed25519',true,['sign','verify']),hex=x=>Buffer.from(x).toString('hex');
-const env={DB,DEMO_MODE:'1',DISCORD_ENABLED:'1',DISCORD_PUBLIC_KEY:hex(await crypto.subtle.exportKey('raw',keys.publicKey)),DISCORD_DATA_KEY:'a'.repeat(64),DISCORD_GUILD_ID:'guild',DISCORD_CHANNEL_ID:'channel',DISCORD_STUDENT_ROLE_ID:'student-role',DISCORD_BOT_TOKEN:'fake',DISCORD_REMINDER_JOB_SECRET:'mock-secret',INITIAL_STAFF_EMAIL:'owner@example.com'};
-const root='https://room.test',member={user:{id:'111111111111111111'},roles:['student-role']};
-let seq=100000000000000000n;
-const send=async(data,bad=false)=>{const raw=JSON.stringify({id:String(++seq),guild_id:'guild',channel_id:'channel',member,...data}),ts=String(Math.floor(Date.now()/1000)),signature=hex(await crypto.subtle.sign('Ed25519',keys.privateKey,new TextEncoder().encode(ts+raw)));return worker.fetch(new Request(root+'/discord/interactions',{method:'POST',headers:{'x-signature-ed25519':bad?'a'.repeat(128):signature,'x-signature-timestamp':ts},body:raw}),env)};
-assert.equal((await send({type:1},true)).status,401);assert.equal((await(await send({type:1})).json()).type,1);
-assert.equal((await(await send({type:2,data:{name:'reserve'}})).json()).type,9);
-const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Casablanca',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),tomorrow=new Date(Date.parse(today+'T12:00:00Z')+86400000).toISOString().slice(0,10);
-// No manually opened slots: Discord uses the same always-available calendar.
-const submit=(date,range='4:00pm -> 5:00pm',duration='1hr',extra={})=>send({type:5,data:{custom_id:'room-reservation-v1',components:[{components:[{custom_id:'request',value:'hello <@123>\nstudentlogin\n'+range+'\n'+duration+'\n'+date}]}]},...extra});
-assert.match((await(await submit(today)).json()).data.content,/at least one calendar day/);
-assert.match((await(await submit(tomorrow,'4:00pm -> 5:00pm','30 min')).json()).data.content,/duration/);
-assert.match((await(await submit(tomorrow,'4:00pm -> 5:00pm','1hr',{member:{...member,roles:[]}})).json()).data.content,/approved student role/);
-const booked=(await(await submit(tomorrow)).json()).data;assert.equal(booked.flags,64);assert.match(booked.content,/Reserved:/);const record=db.prepare('SELECT * FROM demo_reservations').get();assert.ok(record.notified_at);assert.equal(db.prepare('SELECT COUNT(*) n FROM reservations').get().n,0);
-assert.equal(db.prepare('SELECT COUNT(*) n FROM demo_discord_reminders').get().n,1);assert.ok(!db.prepare('SELECT recipient FROM demo_discord_reminders').get().recipient.includes(member.user.id));
-assert.match((await(await submit(tomorrow)).json()).data.content,/unavailable/);
-const cmd=(name,who=member)=>send({type:2,member:who,data:{name,options:[{name:'reference',value:record.id}]}});
-assert.match((await(await cmd('room-cancel',{...member,user:{id:'222222222222222222'}})).json()).data.content,/No active reservation/);
-assert.match((await(await cmd('room-cancel')).json()).data.content,/^Reservation cancelled/);
-assert.equal(db.prepare('SELECT COUNT(*) n FROM demo_discord_reminders').get().n,0);
-console.log('Passed: signed Discord interactions, no directory lookup, role gate, input rules, shared demo slots, conflict rejection, encrypted reminders, owner-only cancellation.');
+import { test } from 'node:test';
+import { MEMBER, createDiscordSite } from './discord-helpers.js';
+import {
+  TODAY, TOMORROW, addProfile, addReservation, countRows, setCampusTime
+} from './helpers.js';
+
+const STRANGER = { ...MEMBER, user: { id: '222222222222222222' } };
+
+const request = (day, { login = 'studentlogin', range = '4:00pm -> 5:00pm', duration = '1hr' } = {}) =>
+  ['hello <@123>', login, range, duration, day];
+
+const findBooking = site => site.sqlite.prepare('SELECT * FROM demo_reservations').get();
+
+test('only requests signed by Discord are accepted', async t => {
+  const site = createDiscordSite(t);
+  assert.equal((await site.interact({ type: 1 }, { signature: 'a'.repeat(128) })).status, 401);
+  assert.deepEqual(await (await site.interact({ type: 1 })).json(), { type: 1 });
+});
+
+test('an old signed request cannot be replayed', async t => {
+  const site = createDiscordSite(t);
+  const sentAt = String(Math.floor(Date.now() / 1000) - 301);
+  assert.equal((await site.interact({ type: 1 }, { sentAt })).status, 401);
+});
+
+test('the endpoint does not exist unless Discord is enabled', async t => {
+  const site = createDiscordSite(t, { DISCORD_ENABLED: '' });
+  assert.equal((await site.interact({ type: 1 })).status, 404);
+});
+
+test('the reserve command opens the reservation form', async t => {
+  const site = createDiscordSite(t);
+  const response = await site.interact({ type: 2, data: { name: 'reserve' } });
+  assert.equal((await response.json()).type, 9);
+});
+
+test('commands need the approved role, server and channel', async t => {
+  const site = createDiscordSite(t);
+  const wrongPlaces = [
+    { member: { ...MEMBER, roles: [] } }, { guild_id: 'elsewhere' }, { channel_id: 'elsewhere' }
+  ];
+  for (const place of wrongPlaces) {
+    assert.match((await site.reserve(request(TOMORROW), place)).content, /approved student role/);
+  }
+  assert.equal(countRows(site, 'demo_reservations'), 0);
+});
+
+test('a reservation gets a private confirmation and is stored with the Bocal notice', async t => {
+  const site = createDiscordSite(t);
+  const reply = await site.reserve(request(TOMORROW));
+  assert.equal(reply.flags, 64);
+  assert.match(reply.content, /^Reserved: 2026-06-16 16:00–17:00/);
+  assert.ok(findBooking(site).notified_at);
+  assert.equal(countRows(site, 'reservations'), 0);
+});
+
+test('Discord applies the advance-notice and duration rules', async t => {
+  const site = createDiscordSite(t);
+  assert.match((await site.reserve(request(TODAY))).content, /at least one calendar day/);
+  const mismatch = await site.reserve(request(TOMORROW, { duration: '30 min' }));
+  assert.match(mismatch.content, /duration/);
+});
+
+test('an overlapping reservation is rejected', async t => {
+  const site = createDiscordSite(t);
+  await site.reserve(request(TOMORROW));
+  assert.match((await site.reserve(request(TOMORROW))).content, /unavailable/);
+});
+
+test('website and Discord bookings share one calendar', async t => {
+  const site = createDiscordSite(t);
+  addProfile(site, { uid: 'web' });
+  addReservation(site, { id: 'web', uid: 'web', day: TOMORROW, start: 16 * 60, end: 17 * 60 });
+  assert.match((await site.reserve(request(TOMORROW))).content, /unavailable/);
+});
+
+test('a submission that Discord delivers twice is booked once', async t => {
+  const site = createDiscordSite(t);
+  const id = '333333333333333333';
+  await site.reserve(request(TOMORROW), { id });
+  assert.match((await site.reserve(request(TOMORROW), { id })).content, /^Reserved/);
+  assert.equal(countRows(site, 'demo_reservations'), 1);
+});
+
+test('a Discord account keeps the first login it submits', async t => {
+  const site = createDiscordSite(t);
+  await site.reserve(request(TOMORROW));
+  const reply = await site.reserve(request(TOMORROW, { login: 'someoneelse', range: '1pm -> 2pm' }));
+  assert.match(reply.content, /different login/);
+});
+
+test('no readable Discord ID is stored', async t => {
+  const site = createDiscordSite(t);
+  await site.reserve(request(TOMORROW));
+  assert.equal(countRows(site, 'demo_discord_reminders'), 1);
+  for (const table of ['profiles', 'demo_reservations', 'demo_discord_reminders']) {
+    const rows = JSON.stringify(site.sqlite.prepare(`SELECT * FROM ${table}`).all());
+    assert.ok(!rows.includes(MEMBER.user.id), table);
+  }
+});
+
+test('only the owner can cancel, which also removes the reminder', async t => {
+  const site = createDiscordSite(t);
+  await site.reserve(request(TOMORROW));
+  const { id } = findBooking(site);
+  const byStranger = await site.command('room-cancel', id, { member: STRANGER });
+  assert.match(byStranger.content, /No active reservation/);
+
+  assert.match((await site.command('room-cancel', id)).content, /^Reservation cancelled/);
+  assert.ok(findBooking(site).cancelled_at);
+  assert.equal(countRows(site, 'demo_discord_reminders'), 0);
+});
+
+test('a reservation that has started can no longer be cancelled', async t => {
+  const site = createDiscordSite(t);
+  await site.reserve(request(TOMORROW));
+  setCampusTime(t, TOMORROW, 16 * 60);
+  const reply = await site.command('room-cancel', findBooking(site).id);
+  assert.match(reply.content, /Only unstarted reservations/);
+});
+
+test('the reminder command restores a missing reminder', async t => {
+  const site = createDiscordSite(t);
+  await site.reserve(request(TOMORROW));
+  site.sqlite.exec('DELETE FROM demo_discord_reminders');
+  assert.match((await site.command('room-reminder', findBooking(site).id)).content, /^Reminder enabled/);
+  assert.equal(countRows(site, 'demo_discord_reminders'), 1);
+});

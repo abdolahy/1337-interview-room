@@ -1,35 +1,227 @@
-import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
-import {readFileSync,writeFileSync} from 'node:fs';
-import worker from '../worker/index.js';
-const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('../drizzle/0000_rooms.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0001_intra_auth.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0002_demo.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0003_handover_actors.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0004_discord.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0005_automatic_notice.sql',import.meta.url),'utf8'));
-const env={DB:{prepare(s){return{bind(...args){const st=sql.prepare(s);return{async first(){return st.get(...args)||null},async all(){return{results:st.all(...args)}},async run(){return{meta:{changes:st.run(...args).changes}}}}}}}}};
-const root='https://room.test';
-const headers=(uid,email)=>({'oai-authenticated-user-id':uid,'oai-authenticated-user-email':email,'origin':root,'content-type':'application/json'});
-const student=['student','student@example.com'], other=['other','other@example.com'],staff=['staff','staff@example.com'];
-async function req(path,who=staff,body){let r=await worker.fetch(new Request(root+'/api/'+path,{headers:headers(...who),method:body?'POST':'GET',body:body?JSON.stringify(body):undefined}),env);return [r.status,await r.json()]}
-const html=await (await worker.fetch(new Request(root),env)).text();let script=html.match(/<script>([\s\S]*?)<\/script>/)[1];new Function(script);
-assert.equal((await req('register',staff,{login:'bocal',staff:true}))[0],200);
-assert.equal((await req('register',student,{login:'student'}))[0],200);
-assert.equal((await req('register',other,{login:'other'}))[0],200);
-assert.equal((await req('register',['bad','bad@example.com'],{login:'bad',staff:true}))[0],403);
-let [,s]=await req('session',student);const day=new Date(Date.parse(s.today+'T12:00Z')+86400000).toISOString().slice(0,10);
-assert.equal((await req('book',student,{day,start:600,end:645,agree:true}))[0],403);
-assert.equal((await req('approve',staff,{uid:student[0]}))[0],200);
-assert.equal((await req('approve',staff,{uid:other[0]}))[0],200);
-assert.equal((await req('open',student,{day,start:600,end:720}))[0],403);
-assert.equal((await req('open',staff,{day,start:600,end:720}))[0],404);
-assert.equal((await req('book',student,{day:s.today,start:600,end:645,agree:true}))[0],400);
-assert.equal((await req('book',student,{day,start:600,end:645,agree:false}))[0],400);
+import { test } from 'node:test';
+import {
+  ORIGIN, TODAY, TOMORROW, YESTERDAY,
+  addProfile, addReservation, createSite, platformHeaders, setCampusTime
+} from './helpers.js';
 
-const [code,res]=await req('book',student,{day,start:600,end:645,agree:true});assert.equal(code,200);assert.ok(sql.prepare('SELECT notified_at FROM reservations WHERE id=?').get(res.id).notified_at);
-assert.equal((await req('book',other,{day,start:630,end:675,agree:true}))[0],409);
-assert.equal((await req('close',staff,{day,start:600,end:645}))[0],404);
-const [,anon]=await req('calendar?from='+day,other);assert.deepEqual(Object.keys(anon.rows[0]).sort(),['day','end','own_id','start']);assert.equal(anon.rows[0].own_id,null);assert.equal(anon.slots.length,672);assert.equal(anon.slots[0].minute,0);assert.equal(anon.slots.at(-1).minute,1425);
-assert.equal((await req('staff',other))[0],403);
-assert.equal((await req('notify',other,{id:res.id}))[0],404);
-assert.equal((await req('notify',student,{id:res.id}))[0],200);
-assert.equal((await req('collect',staff,{id:res.id}))[0],400);
-assert.equal((await req('cancel',student,{id:res.id}))[0],200);
-assert.equal((await req('book',other,{day,start:600,end:645,agree:true}))[0],200);
-console.log('Passed: UI syntax, registration, role isolation, approval, all-day availability without staff controls, advance notice, atomic conflicts, anonymous calendar, key window, cancellation and rebooking.');
+const staff = platformHeaders('staff');
+const student = platformHeaders('student');
+const other = platformHeaders('other');
+const BOOKING = { day: TOMORROW, start: 600, end: 645, agree: true };
+
+function createBookingSite(t) {
+  const site = createSite(t);
+  addProfile(site, { uid: 'staff', login: 'bocal', role: 'staff' });
+  addProfile(site, { uid: 'student' });
+  addProfile(site, { uid: 'other' });
+  const book = (who, changes = {}) => site.post('/api/book', who, { ...BOOKING, ...changes });
+  const bookId = async who => (await (await book(who)).json()).id;
+  const findReservation = id => site.sqlite.prepare('SELECT * FROM reservations WHERE id = ?').get(id);
+  return { ...site, book, bookId, findReservation };
+}
+
+test('a booking is saved and the Bocal notice is recorded automatically', async t => {
+  const site = createBookingSite(t);
+  const saved = site.findReservation(await site.bookId(student));
+  assert.deepEqual([saved.uid, saved.day, saved.start, saved.end], ['student', TOMORROW, 600, 645]);
+  assert.ok(saved.notified_at);
+});
+
+test('the room is available all day without staff opening it', async t => {
+  const site = createBookingSite(t);
+  assert.equal((await site.book(student, { start: 0, end: 1440 })).status, 200);
+});
+
+test('same-day bookings are rejected, even just after midnight', async t => {
+  const site = createBookingSite(t);
+  assert.equal((await site.book(student, { day: TODAY })).status, 400);
+  setCampusTime(t, TOMORROW, 0);
+  assert.equal((await site.book(student)).status, 400);
+});
+
+test('tomorrow can be booked until the last minute of today', async t => {
+  const site = createBookingSite(t);
+  setCampusTime(t, TODAY, 1439);
+  assert.equal((await site.book(student)).status, 200);
+});
+
+test('a booking requires accepting the room rules', async t => {
+  const site = createBookingSite(t);
+  assert.equal((await site.book(student, { agree: false })).status, 400);
+});
+
+test('a booking outside quarter-hours is rejected', async t => {
+  const site = createBookingSite(t);
+  assert.equal((await site.book(student, { start: 605 })).status, 400);
+});
+
+test('staff cannot book the room', async t => {
+  const site = createBookingSite(t);
+  assert.equal((await site.book(staff)).status, 403);
+});
+
+test('an overlapping booking is rejected and an adjacent one is accepted', async t => {
+  const site = createBookingSite(t);
+  await site.book(student);
+  assert.equal((await site.book(other, { start: 630, end: 675 })).status, 409);
+  assert.equal((await site.book(other, { start: 645, end: 675 })).status, 200);
+});
+
+test('only one of several simultaneous overlapping bookings succeeds', async t => {
+  const site = createBookingSite(t);
+  const responses = await Promise.all([0, 15, 30, 0, 15].map((shift, index) =>
+    site.book(index % 2 ? other : student, { start: 600 + shift, end: 645 + shift })));
+  assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 409, 409, 409, 409]);
+});
+
+test("the calendar hides other students' identities and booking IDs", async t => {
+  const site = createBookingSite(t);
+  await site.book(student);
+  const calendar = await (await site.get(`/api/calendar?from=${TOMORROW}`, other)).json();
+  assert.deepEqual(calendar, {
+    rows: [{ day: TOMORROW, start: 600, end: 645, own_id: null }], open: []
+  });
+});
+
+test('the calendar marks your own booking', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  const { rows } = await (await site.get(`/api/calendar?from=${TOMORROW}`, student)).json();
+  assert.equal(rows[0].own_id, id);
+});
+
+test('the calendar covers seven days and needs a valid first day', async t => {
+  const site = createBookingSite(t);
+  const last = { uid: 'student', start: 600, end: 645 };
+  addReservation(site, { ...last, id: 'day-7', day: '2026-06-21' });
+  addReservation(site, { ...last, id: 'day-8', day: '2026-06-22' });
+  const { rows } = await (await site.get(`/api/calendar?from=${TODAY}`, student)).json();
+  assert.deepEqual(rows.map(row => row.day), ['2026-06-21']);
+  assert.equal((await site.get('/api/calendar?from=soon', student)).status, 400);
+});
+
+test('students see only their own bookings in their list', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  const list = async who => (await (await site.get('/api/mine', who)).json()).rows.map(row => row.id);
+  assert.deepEqual(await list(student), [id]);
+  assert.deepEqual(await list(other), []);
+});
+
+test('students cannot open the staff records', async t => {
+  const site = createBookingSite(t);
+  assert.equal((await site.get('/api/staff', student)).status, 403);
+});
+
+test('a cancelled booking frees the time for someone else', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  assert.equal((await site.post('/api/cancel', student, { id })).status, 200);
+  assert.equal((await site.book(other)).status, 200);
+});
+
+test("a student cannot cancel another student's booking", async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  assert.equal((await site.post('/api/cancel', other, { id })).status, 404);
+  assert.equal(site.findReservation(id).cancelled_at, null);
+});
+
+test('staff can cancel a booking and the records name who did', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  assert.equal((await site.post('/api/cancel', staff, { id })).status, 200);
+  const { rows } = await (await site.get('/api/staff', staff)).json();
+  assert.equal(rows[0].canceller_login, 'bocal');
+  assert.ok(rows[0].cancelled_at);
+});
+
+test('a booking cannot be cancelled twice', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  await site.post('/api/cancel', student, { id });
+  assert.equal((await site.post('/api/cancel', student, { id })).status, 400);
+});
+
+test('nobody can cancel a booking that has started or whose key was collected', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  setCampusTime(t, TOMORROW, 590);
+  await site.post('/api/collect', staff, { id });
+  assert.equal((await site.post('/api/cancel', staff, { id })).status, 400);
+
+  addReservation(site, { id: 'started', uid: 'student', day: TODAY, start: 700, end: 730 });
+  setCampusTime(t, TODAY, 700);
+  assert.equal((await site.post('/api/cancel', student, { id: 'started' })).status, 400);
+  assert.equal((await site.post('/api/cancel', staff, { id: 'started' })).status, 400);
+});
+
+test('staff can record the key from 30 minutes before the start until the end', async t => {
+  const attempts = [
+    [YESTERDAY, 600, 400], [TODAY, 569, 400], [TODAY, 570, 200],
+    [TODAY, 644, 200], [TODAY, 645, 400], [TOMORROW, 600, 400]
+  ];
+  for (const [day, minute, expected] of attempts) {
+    const site = createBookingSite(t);
+    addReservation(site, { id: 'interview', uid: 'student', day: TODAY, start: 600, end: 645 });
+    setCampusTime(t, day, minute);
+    const { status } = await site.post('/api/collect', staff, { id: 'interview' });
+    assert.equal(status, expected, `${day} minute ${minute}`);
+  }
+});
+
+test('the key for an interview just after midnight is collectable only that day', async t => {
+  const site = createBookingSite(t);
+  addReservation(site, { id: 'midnight', uid: 'student', day: TODAY, start: 0, end: 30 });
+  setCampusTime(t, YESTERDAY, 1435);
+  assert.equal((await site.post('/api/collect', staff, { id: 'midnight' })).status, 400);
+  setCampusTime(t, TODAY, 0);
+  assert.equal((await site.post('/api/collect', staff, { id: 'midnight' })).status, 200);
+});
+
+test('the key is recorded once, and only by staff', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  setCampusTime(t, TOMORROW, 600);
+  assert.equal((await site.post('/api/collect', student, { id })).status, 403);
+  assert.equal((await site.post('/api/collect', staff, { id })).status, 200);
+  assert.equal((await site.post('/api/collect', staff, { id })).status, 400);
+});
+
+test('removed and unknown routes do not exist for students or staff', async t => {
+  const site = createBookingSite(t);
+  const id = await site.bookId(student);
+  for (const path of ['/api/open', '/api/close', '/api/return', '/api/notify', '/api/unknown']) {
+    for (const who of [student, other, staff]) {
+      assert.equal((await site.post(path, who, { id, ...BOOKING })).status, 404, path);
+    }
+  }
+});
+
+test('a request body must be a JSON object', async t => {
+  const site = createBookingSite(t);
+  for (const body of ['', '{"day":', 'text', 'null', '[]', '"text"', '42']) {
+    assert.equal((await site.post('/api/book', student, body)).status, 400, body);
+  }
+});
+
+test('a request must be declared as JSON', async t => {
+  const site = createBookingSite(t);
+  const response = await site.post('/api/book', { ...student, 'content-type': 'text/plain' }, BOOKING);
+  assert.equal(response.status, 400);
+});
+
+test('changes requested by another website are rejected', async t => {
+  const site = createBookingSite(t);
+  const response = await site.post('/api/book', { ...student, origin: 'https://evil.test' }, BOOKING);
+  assert.equal(response.status, 403);
+});
+
+test('only GET and POST are supported', async t => {
+  const site = createBookingSite(t);
+  const response = await site.send('/api/book', {
+    method: 'DELETE', headers: { ...student, origin: ORIGIN }
+  });
+  assert.equal(response.status, 405);
+});
