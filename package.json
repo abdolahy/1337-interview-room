@@ -13,6 +13,7 @@
     "pretest": "npm run build",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"",
     "reset": "node --env-file-if-exists=.env --disable-warning=ExperimentalWarning scripts/reset.mjs",
+    "discord:setup": "node --env-file-if-exists=.env discord-app/setup.mjs",
     "discord:register": "node --env-file-if-exists=.env discord-app/register.mjs"
   }
 }

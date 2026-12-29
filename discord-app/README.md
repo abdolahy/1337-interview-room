@@ -38,13 +38,12 @@ Command replies are private. In a server, a written message and its reply are vi
 
 1. Create an application in the [Discord developer portal](https://discord.com/developers/applications). Keep all privileged intents off and leave the Interactions Endpoint URL empty.
 2. Under **Installation**, allow both user and server installs. For servers, use the scopes `applications.commands` and `bot`, with permission to view channels and send messages.
-3. Copy `.env.example` to `.env`. Fill in `DISCORD_BOT_TOKEN` and `DISCORD_DATA_KEY`. Git ignores this file; never share the token.
-4. Register the commands with `npm run discord:register`.
-5. Run `npm start`. The terminal shows when the bot is online.
+3. Run `npm run discord:setup` and paste the bot token when asked. It checks the token, saves it in `.env`, which Git ignores, and registers the commands. Never share the token.
+4. Run `npm start`. The terminal shows when the bot is online.
 
 Do not add the app to the real campus server before Bocal approves it.
 
-Optional settings:
+Optional settings, in `.env`:
 
 | Setting | Effect |
 | --- | --- |
