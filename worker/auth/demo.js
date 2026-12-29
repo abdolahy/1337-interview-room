@@ -20,8 +20,8 @@ export async function demoSignIn(req, env, url) {
   await env.DB.batch([
     env.DB.prepare(
       `INSERT OR IGNORE INTO profiles(uid, email, login, intra_login, role, approved, created_at)
-       VALUES (?, ?, ?, ?, ?, 1, ?)`
-    ).bind(uid, `${login}@example.invalid`, uid, login, role, new Date().toISOString()),
+       VALUES (?, '', ?, ?, ?, 1, ?)`
+    ).bind(uid, uid, login, role, new Date().toISOString()),
     ...session.statements
   ]);
   return json({ ok: true }, 200, { 'Set-Cookie': session.cookie });

@@ -1,7 +1,10 @@
 // Calendar days are 'YYYY-MM-DD' strings and times are minutes since midnight,
 // both in campus time. Used by the Worker and by the browser.
 
-export const CAMPUS_TIME_ZONE = 'Africa/Casablanca';
+// Morocco has been on GMT all year since 20 September 2026. Older Node.js and
+// browser versions still place 'Africa/Casablanca' an hour ahead, so GMT is used
+// directly. If Morocco's clocks change again, update this line.
+export const CAMPUS_TIME_ZONE = 'UTC';
 
 const campusFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: CAMPUS_TIME_ZONE,

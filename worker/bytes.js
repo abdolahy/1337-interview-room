@@ -7,6 +7,8 @@ export const fromHex = text =>
     ? Uint8Array.from(text.match(/../g), pair => parseInt(pair, 16))
     : null;
 
+export const fromBase64 = text => Uint8Array.from(atob(text), character => character.charCodeAt(0));
+
 /** 32 random bytes as 64 hex characters. */
 export const randomToken = () => toHex(crypto.getRandomValues(new Uint8Array(32)));
 

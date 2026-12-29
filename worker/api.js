@@ -1,6 +1,5 @@
-import { isBookableDay, isCancellable, isKeyCollectable, isValidRange } from '../shared/rules.js';
+import { isBookableDay, isCancellable, isKeyCollectable, isKeyMissed, isValidRange, releaseNoShows } from '../shared/rules.js';
 import { campusNow, isValidDay, shiftDay } from '../shared/time.js';
-import { approveStudent, inviteStaff, register } from './accounts.js';
 import { identify } from './auth/identity.js';
 import { cancelBooking, insertBooking, queries } from './bookings.js';
 import { isIntraConfigured } from './config.js';
@@ -17,12 +16,10 @@ const ROUTES = {
   'GET /api/calendar': { access: 'member', handler: getCalendar },
   'GET /api/mine': { access: 'member', handler: getOwnBookings },
   'GET /api/staff': { access: 'staff', handler: getRecords },
-  'POST /api/register': { access: 'signed-in', handler: register },
   'POST /api/book': { access: 'approved', handler: book },
   'POST /api/cancel': { access: 'approved', handler: cancel },
   'POST /api/collect': { access: 'staff', handler: collectKey },
-  'POST /api/approve': { access: 'staff', handler: approveStudent },
-  'POST /api/invite': { access: 'staff', handler: inviteStaff }
+  'POST /api/attendance': { access: 'staff', handler: correctAttendance }
 };
 
 export async function handleApi(req, env, url) {
@@ -58,7 +55,7 @@ export async function handleApi(req, env, url) {
 }
 
 async function findProfile({ first }, uid) {
-  const profile = await first('SELECT * FROM profiles WHERE uid = ?', uid);
+  const profile = await first('SELECT uid, login, intra_login, role, approved FROM profiles WHERE uid = ?', uid);
   return profile && { ...profile, login: profile.intra_login ?? profile.login };
 }
 
@@ -69,33 +66,40 @@ function checkAccess(access, { env, me, isStaff, provider }) {
   if (access === 'approved' && !me?.approved) {
     return fail('Staff must approve your account first.', 403);
   }
-  if (isIntraConfigured(env) && provider === 'chatgpt' && !isStaff) {
+  if (isIntraConfigured(env) && provider === 'platform' && !isStaff) {
     return fail('Students must sign in through 42 Intra.', 403);
   }
   return null;
 }
 
-function getSession({ me, email, provider, now }) {
-  return json({ me, email, provider, today: now.day, minute: now.minute });
+function getSession({ me, provider, now }) {
+  return json({ me, provider, today: now.day, minute: now.minute });
 }
 
 /** Other students' bookings expose times only: no identity, booking ID or key record. */
-async function getCalendar({ url, uid, all }) {
+async function getCalendar({ url, uid, all, now }) {
   const from = url.searchParams.get('from');
   if (!isValidDay(from)) return fail('Invalid week');
-  const rows = await all(
-    `SELECT day, start, end, CASE WHEN uid = ? THEN id ELSE NULL END AS own_id
+  const reservations = await all(
+    `SELECT id, uid, day, start, end, collected_at, cancelled_at, attendance
      FROM reservations
      WHERE day BETWEEN ? AND ? AND cancelled_at IS NULL
      ORDER BY day, start`,
-    uid, from, shiftDay(from, 6)
+    from, shiftDay(from, 6)
   );
-  return json({ rows });
+  const { rows, open } = releaseNoShows(reservations, now);
+  return json({
+    rows: rows.map(({ id, uid: owner, day, start, end }) => ({
+      day, start, end, own_id: owner === uid ? id : null
+    })),
+    open
+  });
 }
 
 async function getOwnBookings({ uid, all }) {
   const rows = await all(
-    `SELECT id, uid, day, start, end, created_at, notified_at, collected_at, cancelled_at, cancelled_by
+    `SELECT id, uid, day, start, end, created_at, notified_at, collected_at,
+       cancelled_at, cancelled_by, attendance
      FROM reservations WHERE uid = ? ORDER BY day DESC, start DESC`,
     uid
   );
@@ -105,16 +109,19 @@ async function getOwnBookings({ uid, all }) {
 async function getRecords({ all }) {
   const rows = await all(
     `SELECT r.id, r.uid, r.day, r.start, r.end, r.created_at, r.notified_at,
-       r.collected_at, r.collected_by, r.cancelled_at, r.cancelled_by, p.email,
+       r.collected_at, r.collected_by, r.cancelled_at, r.cancelled_by,
+       r.attendance, r.attendance_at, r.attendance_by,
        COALESCE(p.intra_login, p.login) || CASE
          WHEN p.uid LIKE 'discord:%' OR p.uid LIKE 'demo:discord:%' THEN ' (Discord, unverified)'
          ELSE '' END AS login,
        COALESCE(c.intra_login, c.login) AS collector_login,
-       COALESCE(x.intra_login, x.login) AS canceller_login
+       COALESCE(x.intra_login, x.login) AS canceller_login,
+       COALESCE(a.intra_login, a.login) AS corrector_login
      FROM reservations r
      JOIN profiles p ON p.uid = r.uid
      LEFT JOIN profiles c ON c.uid = r.collected_by
      LEFT JOIN profiles x ON x.uid = r.cancelled_by
+     LEFT JOIN profiles a ON a.uid = r.attendance_by
      ORDER BY r.day DESC, r.start DESC`
   );
   return json({ rows });
@@ -127,11 +134,16 @@ async function book({ env, body, me, uid, provider, run, now, timestamp }) {
   }
   const { day, start, end } = body;
   if (!isValidRange(day, start, end)) return fail('Choose a valid 15-minute time range.');
-  if (!isBookableDay(day, now)) return fail('Book at least one calendar day before the interview.');
+  // Today is bookable only inside time released by a no-show, which insertBooking checks.
+  const isToday = day === now.day;
+  if (!isBookableDay(day, now) && !isToday) {
+    return fail('Book at least one calendar day before the interview.');
+  }
   if (body.agree !== true) return fail('Accept the room rules before booking.');
 
   const id = crypto.randomUUID();
-  if (!await insertBooking(run, { id, uid, day, start, end, createdAt: timestamp })) {
+  if (!await insertBooking(run, { id, uid, day, start, end, createdAt: timestamp }, now)) {
+    if (isToday) return fail('Same-day booking is only possible in time released by a no-show.');
     return fail('This range is no longer available. Please select another time.', 409);
   }
   await sendStaffNotice(env, { day, start, end });
@@ -158,9 +170,33 @@ async function collectKey({ body, uid, first, run, now, timestamp }) {
     return fail('Record collection on the interview day, from 30 minutes before the start until the end.');
   }
   const result = await run(
-    `UPDATE reservations SET collected_at = ?, collected_by = ?
-     WHERE id = ? AND collected_at IS NULL AND cancelled_at IS NULL`,
-    timestamp, uid, reservation.id
+    `UPDATE reservations SET collected_at = ?, collected_by = ?,
+       attendance = NULL, attendance_by = NULL, attendance_at = NULL
+     WHERE id = ? AND collected_at IS NULL AND cancelled_at IS NULL
+       AND NOT EXISTS (
+         SELECT 1 FROM reservations later
+         WHERE later.id <> ? AND later.day = ? AND later.start < ? AND later.end > ?
+           AND later.cancelled_at IS NULL AND later.created_at > ?
+       )`,
+    timestamp, uid, reservation.id,
+    reservation.id, reservation.day, reservation.end, reservation.start, reservation.created_at
   );
-  return result.meta.changes ? json({ ok: true }) : fail('Collection was already recorded.', 409);
+  return result.meta.changes
+    ? json({ ok: true })
+    : fail('The key was already collected, or the released time was booked by someone else.', 409);
+}
+
+/** Staff correct a no-show as 'attended' or 'excused'; null restores the no-show. */
+async function correctAttendance({ body, uid, first, run, now, timestamp }) {
+  const attendance = body.attendance ?? null;
+  if (![null, 'attended', 'excused'].includes(attendance)) return fail('Choose attended or excused.');
+  const reservation = await first('SELECT * FROM reservations WHERE id = ?', String(body.id || ''));
+  if (!reservation || reservation.cancelled_at) return fail('Reservation not found.', 404);
+  if (!isKeyMissed(reservation, now)) return fail('Only a missed key collection can be corrected.');
+  const result = await run(
+    `UPDATE reservations SET attendance = ?, attendance_by = ?, attendance_at = ?
+     WHERE id = ? AND collected_at IS NULL AND cancelled_at IS NULL`,
+    attendance, attendance && uid, attendance && timestamp, reservation.id
+  );
+  return result.meta.changes ? json({ ok: true }) : fail('This reservation has just changed. Refresh and try again.', 409);
 }

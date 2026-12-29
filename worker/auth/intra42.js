@@ -119,14 +119,13 @@ async function fetchIntraUser(accessToken) {
   return response.ok ? response.json() : null;
 }
 
-/** `login` holds the uid, so staff and student profiles never collide on it. */
+/** Keeps only the Intra login and role; Intra's email is ignored. `login` holds the uid, so staff and student profiles never collide on it. */
 function saveProfile(env, uid, user, role) {
-  const email = typeof user.email === 'string' ? user.email.toLowerCase() : '';
   return env.DB.prepare(
     `INSERT INTO profiles(uid, email, login, intra_login, role, approved, created_at)
-     VALUES (?, ?, ?, ?, ?, 1, ?)
+     VALUES (?, '', ?, ?, ?, 1, ?)
      ON CONFLICT(uid) DO UPDATE SET
-       email = excluded.email, intra_login = excluded.intra_login,
+       email = '', intra_login = excluded.intra_login,
        role = excluded.role, approved = 1`
-  ).bind(uid, email, uid, user.login.toLowerCase(), role, new Date().toISOString());
+  ).bind(uid, uid, user.login.toLowerCase(), role, new Date().toISOString());
 }

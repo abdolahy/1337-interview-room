@@ -23,12 +23,12 @@ export async function prepareSession(env, uid) {
   };
 }
 
-/** The signed-in profile { uid, email, role, intra_login }, or null. */
+/** The signed-in profile { uid, role, intra_login }, or null. */
 export async function findSessionProfile(req, env) {
   const token = readCookie(req, SESSION_COOKIE);
   if (!isToken(token)) return null;
   return env.DB.prepare(
-    `SELECT p.uid, p.email, p.role, p.intra_login
+    `SELECT p.uid, p.role, p.intra_login
      FROM intra_sessions s JOIN profiles p ON p.uid = s.uid
      WHERE s.token_hash = ? AND s.expires_at > ?`
   ).bind(await sha256(token), Date.now()).first();
