@@ -1,4 +1,4 @@
-import { isBookableDay, isCancellable, isKeyCollectable, isKeyMissed, isValidRange, releaseNoShows } from '../shared/rules.js';
+import { isBookableDay, isCancellable, isKeyCollectable, isKeyMissed, isValidRange, releaseNoShows, settings } from '../shared/rules.js';
 import { campusNow, isValidDay, shiftDay } from '../shared/time.js';
 import { identify } from './auth/identity.js';
 import { cancelBooking, insertBooking, queries } from './bookings.js';
@@ -134,16 +134,17 @@ async function book({ env, body, me, uid, provider, run, now, timestamp }) {
   }
   const { day, start, end } = body;
   if (!isValidRange(day, start, end)) return fail('Choose a valid 15-minute time range.');
-  // Today is bookable only inside time released by a no-show, which insertBooking checks.
-  const isToday = day === now.day;
-  if (!isBookableDay(day, now) && !isToday) {
+  // While attendance is tracked, today is bookable inside time released by a no-show,
+  // which insertBooking checks.
+  const isReleasable = settings.trackAttendance && day === now.day;
+  if (!isBookableDay(day, now) && !isReleasable) {
     return fail('Book at least one calendar day before the interview.');
   }
   if (body.agree !== true) return fail('Accept the room rules before booking.');
 
   const id = crypto.randomUUID();
   if (!await insertBooking(run, { id, uid, day, start, end, createdAt: timestamp }, now)) {
-    if (isToday) return fail('Same-day booking is only possible in time released by a no-show.');
+    if (isReleasable) return fail('Same-day booking is only possible in time released by a no-show.');
     return fail('This range is no longer available. Please select another time.', 409);
   }
   await sendStaffNotice(env, { day, start, end });
@@ -155,7 +156,7 @@ async function cancel({ body, uid, isStaff, first, run, now, timestamp }) {
   if (!reservation || (reservation.uid !== uid && !isStaff)) return fail('Reservation not found.', 404);
   if (reservation.cancelled_at) return fail('Reservation is cancelled.');
   if (!isCancellable(reservation, now)) {
-    return fail('Only unstarted reservations without a collected key may be cancelled.');
+    return fail('A reservation can only be cancelled before it starts.');
   }
   const cancelled = await cancelBooking(run, {
     id: reservation.id, cancelledBy: uid, cancelledAt: timestamp

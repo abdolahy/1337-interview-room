@@ -997,7 +997,7 @@ body.signed-out .main {
 
 .records-table {
   width: 100%;
-  min-width: 660px;
+  min-width: 480px;
   border-spacing: 0;
 }
 

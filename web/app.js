@@ -57,9 +57,8 @@ const actions = {
   'confirm-cancel': ({ dataset }) => confirmCancel(dataset.id),
   'cancel': ({ dataset }) => {
     closeDialog();
-    return updateReservation('cancel', { id: dataset.id }, 'Reservation cancelled.');
+    return cancelReservation(dataset.id);
   },
-  'collect': ({ dataset }) => updateReservation('collect', { id: dataset.id }, 'Key collection recorded.'),
   'export-csv': () => exportCsv(state)
 };
 
@@ -171,14 +170,14 @@ function confirmCancel(id) {
   openCancelDialog({ id, isLate });
 }
 
-async function updateReservation(path, body, message) {
+async function cancelReservation(id) {
   try {
-    await post(path, body);
+    await post('cancel', { id });
   } catch (error) {
     handleError(error);
     return;
   }
-  await showSaved(message);
+  await showSaved('Reservation cancelled.');
 }
 
 /** The change is already saved here, so a failed reload must not look like a failed change. */

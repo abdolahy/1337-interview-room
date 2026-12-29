@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { freeRanges } from '../web/availability.js';
 import { html } from '../web/html.js';
-import { attendanceTotals, filterRecords, toCsv } from '../web/records-data.js';
+import { filterRecords, toCsv } from '../web/records-data.js';
 
 describe('html templates', () => {
   test('escape inserted text', () => {
@@ -77,9 +77,7 @@ describe('staff records', () => {
 
   test('can be filtered by status', () => {
     assert.deepEqual(idsFor({ status: 'active' }), ['upcoming', 'running']);
-    assert.deepEqual(idsFor({ status: 'attended' }), ['running', 'collected', 'attended']);
     assert.deepEqual(idsFor({ status: 'cancelled' }), ['late', 'by-staff']);
-    assert.deepEqual(idsFor({ status: 'noshow' }), ['just-ended', 'missed']);
   });
 
   test('can be searched by login, ignoring case, or by date', () => {
@@ -88,32 +86,18 @@ describe('staff records', () => {
   });
 
   test('can be combined with an exact day', () => {
-    assert.deepEqual(idsFor({ day: '2026-06-10', status: 'attended' }), ['collected']);
-  });
-
-  test('count no-shows and late cancellations for each student', () => {
-    const totals = attendanceTotals(rows, now);
-    assert.deepEqual(totals.get('student'), { noShows: 2, lateCancellations: 1 });
-    assert.deepEqual(totals.get('other'), { noShows: 0, lateCancellations: 0 });
+    assert.deepEqual(idsFor({ day: '2026-06-10', status: 'cancelled' }), ['late', 'by-staff']);
   });
 
   test('export to CSV with a heading and one line per record', () => {
-    const [heading, first, ...rest] = toCsv(rows, now).trim().split(/\r?\n/);
-    assert.match(heading, /login.*date.*start.*end.*collected_by.*cancelled_by.*attendance"?$/);
+    const [heading, first, ...rest] = toCsv(rows).trim().split(/\r?\n/);
+    assert.match(heading, /^"login","date","start","end","booked_at","cancelled_at"$/);
     assert.match(first, /"Other_student".*"2026-06-16","10:00","11:00"/);
     assert.equal(rest.length, rows.length - 1);
   });
 
-  test('export the attendance of each booking', () => {
-    const lines = toCsv(rows, now).trim().split(/\r?\n/).slice(1);
-    const attendance = lines.map(line => line.split(',').at(-1).replaceAll('"', ''));
-    assert.deepEqual(attendance, [
-      '', 'attended', 'no-show', 'attended', 'late cancellation', '', 'excused', 'attended', 'no-show'
-    ]);
-  });
-
   test('export quotes safely and never as a spreadsheet formula', () => {
-    const csv = toCsv([record('a', '2026-06-16', { login: '=SUM(1)', collector_login: 'say "hi"' })], now);
+    const csv = toCsv([record('a', '2026-06-16', { login: '=SUM(1)' }), record('b', '2026-06-16', { login: 'say "hi"' })]);
     assert.match(csv, /"'=SUM\(1\)"/);
     assert.match(csv, /"say ""hi"""/);
   });

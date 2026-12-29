@@ -9,11 +9,14 @@ import { test } from 'node:test';
 import { deleteDatabase, openDatabase } from '../scripts/lib/database.mjs';
 import { campusInstant, seedDemoData } from '../scripts/lib/demo-data.mjs';
 import { REVIEWER_EMAIL, createReviewServer } from '../scripts/lib/review-server.mjs';
-import { isKeyCollectable, isLateCancellation, isNoShow } from '../shared/rules.js';
+import { isKeyCollectable, isLateCancellation, isNoShow, settings } from '../shared/rules.js';
 import { campusNow } from '../shared/time.js';
 import {
   DEMO_ENV, NOON, TODAY, TOMORROW, YESTERDAY, addProfile, addReservation, countRows, createSite
 } from './helpers.js';
+
+// The samples also cover the attendance rules, which are paused for now.
+settings.trackAttendance = true;
 
 function temporaryDatabase(t) {
   const folder = mkdtempSync(join(tmpdir(), 'reservations-test-'));

@@ -1,13 +1,12 @@
-import { NO_SHOW_GRACE_MINUTES } from '../shared/rules.js';
 import { openDialog } from './dialog.js';
 import { html } from './html.js';
 
 const RULES = [
-  ['Reserve in advance', 'Book at least one calendar day in advance, except for time that reopens the same day after a no-show. The room is reserved on a first-come, first-served basis.'],
+  ['Reserve in advance', 'Book at least one calendar day in advance. The room is reserved on a first-come, first-served basis.'],
   ['Bocal notification', 'Bocal is notified automatically when you reserve.'],
-  ['Collect the key 30 minutes before', 'Visit the Bocal with your booking and collect the key. Staff record the actual handover time.'],
+  ['Collect the key 30 minutes before', 'Visit the Bocal with your booking and collect the key.'],
   ['Return the key immediately afterward', 'Return the key to Bocal as soon as your interview finishes.'],
-  ['Cancel if you cannot come', `If the key is not collected within ${NO_SHOW_GRACE_MINUTES} minutes of the start, the booking is recorded as a no-show and the rest of the time opens to others.`]
+  ['Cancel if you cannot come', 'Cancel your booking before it starts, so that someone else can use the room.']
 ];
 
 export const rulesList = () => html`

@@ -6,6 +6,13 @@ import { campusNow, isValidDay } from './time.js';
 export const SLOT_MINUTES = 15;
 export const DAY_MINUTES = 24 * 60;
 export const KEY_LEAD_MINUTES = 30;
+/**
+ * Attendance is paused: staff do not record keys on the site, so nobody can be a
+ * no-show or a late cancellation, and today is never bookable. Setting this to true
+ * restores those rules; the staff page then needs a way to record collected keys.
+ */
+export const settings = { trackAttendance: false };
+
 /** Uncollected for this long after the start, a booking counts as a no-show. */
 export const NO_SHOW_GRACE_MINUTES = 15;
 
@@ -37,7 +44,7 @@ export const isKeyCollectable = (reservation, now) =>
 
 /** Nobody collected the key in time. Staff can correct these bookings. */
 export const isKeyMissed = (reservation, now) =>
-  !reservation.cancelled_at && !reservation.collected_at
+  settings.trackAttendance && !reservation.cancelled_at && !reservation.collected_at
   && (reservation.day < now.day
     || (reservation.day === now.day && now.minute >= reservation.start + NO_SHOW_GRACE_MINUTES));
 
@@ -50,7 +57,7 @@ export const isNoShow = (reservation, now) =>
  * plan for the time. Same-day bookings of released time are exempt.
  */
 export const isLateCancellation = reservation =>
-  Boolean(reservation.cancelled_at)
+  settings.trackAttendance && Boolean(reservation.cancelled_at)
   && reservation.cancelled_by === reservation.uid
   && campusNow(new Date(reservation.created_at)).day < reservation.day
   && campusNow(new Date(reservation.cancelled_at)).day >= reservation.day;

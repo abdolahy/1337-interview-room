@@ -1,4 +1,4 @@
-import { hasEnded, isNoShow, NO_SHOW_GRACE_MINUTES } from '../shared/rules.js';
+import { hasEnded, isNoShow, NO_SHOW_GRACE_MINUTES, settings } from '../shared/rules.js';
 import { cancelButton, emptyState, pageIntro, statusBadge } from './components.js';
 import { setContent } from './dom.js';
 import { formatDay, formatRange, formatTimestamp, reservationStatus } from './format.js';
@@ -44,7 +44,7 @@ function bookingCard(booking, now) {
         <strong>${formatRange(booking)}</strong>
         <small>${formatDay(booking.day, { weekday: 'long' })} · ${booking.end - booking.start} min</small>
         <small>Booked ${formatTimestamp(booking.created_at)}</small>
-        ${booking.collected_at && html`<small>Key collected ${formatTimestamp(booking.collected_at)}</small>`}
+        ${settings.trackAttendance && booking.collected_at && html`<small>Key collected ${formatTimestamp(booking.collected_at)}</small>`}
         ${isNoShow(booking, now) && html`
           <small>The key was not collected within ${NO_SHOW_GRACE_MINUTES} minutes of the start.</small>`}
       </div>

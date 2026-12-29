@@ -1,6 +1,6 @@
 // Dates, times and statuses as people read them.
 
-import { hasEnded, isKeyMissed, isLateCancellation, isNoShow } from '../shared/rules.js';
+import { hasEnded, isKeyMissed, isLateCancellation, isNoShow, settings } from '../shared/rules.js';
 import { CAMPUS_TIME_ZONE, middayUtc, shiftDay } from '../shared/time.js';
 
 const timestampFormat = new Intl.DateTimeFormat('en-GB', {
@@ -44,8 +44,10 @@ export function reservationStatus(reservation, now) {
   if (reservation.cancelled_at) return { label: 'Cancelled', tone: 'bad' };
   if (isNoShow(reservation, now)) return { label: 'No-show', tone: 'bad' };
   if (isKeyMissed(reservation, now)) return CORRECTED_STATUS[reservation.attendance];
-  if (reservation.collected_at) {
-    return { label: hasEnded(reservation, now) ? 'Attended' : 'Key collected', tone: 'good' };
+  const ended = hasEnded(reservation, now);
+  if (settings.trackAttendance && reservation.collected_at) {
+    return { label: ended ? 'Attended' : 'Key collected', tone: 'good' };
   }
+  if (ended) return { label: 'Past interview', tone: '' };
   return { label: 'Reserved', tone: '' };
 }

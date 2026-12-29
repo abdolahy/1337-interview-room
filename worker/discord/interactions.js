@@ -149,7 +149,7 @@ async function withOwnBooking(context, command) {
 
 async function cancel({ uid, run, now, timestamp }, reservation) {
   if (!isCancellable(reservation, now)) {
-    return reply('Only unstarted reservations without a collected key may be cancelled.');
+    return reply('A reservation can only be cancelled before it starts.');
   }
   const cancelled = await cancelBooking(run, { id: reservation.id, cancelledBy: uid, cancelledAt: timestamp });
   return reply(cancelled ? 'Reservation cancelled.' : 'Reservation cannot be cancelled.');

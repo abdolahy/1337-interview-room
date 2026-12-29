@@ -1,17 +1,14 @@
-// The staff page: filters and the table of who booked, who attended and when.
+// The staff page: filters and the table of who booked and when.
 
-import { isKeyCollectable } from '../shared/rules.js';
-import { emptyState, pageIntro, statusBadge } from './components.js';
+import { emptyState, pageIntro } from './components.js';
 import { byId, setContent } from './dom.js';
-import { formatDay, formatRange, formatTimestamp } from './format.js';
+import { formatDay, formatRange } from './format.js';
 import { html } from './html.js';
-import { attendanceTotals, filterRecords, toCsv } from './records-data.js';
+import { filterRecords, toCsv } from './records-data.js';
 
 const STATUS_OPTIONS = {
-  all: 'All statuses',
+  all: 'All bookings',
   active: 'Upcoming',
-  attended: 'Attended',
-  noshow: 'No-shows',
   cancelled: 'Cancelled'
 };
 
@@ -43,38 +40,25 @@ export function renderRecords(main, state) {
 export function updateRecords({ records, filters, now }) {
   const rows = filterRecords(records, filters, now);
   setContent(byId('record-rows'), rows.length
-    ? recordsTable(rows, attendanceTotals(records, now), now)
+    ? recordsTable(rows)
     : emptyState('No matching reservations'));
 }
 
-const recordsTable = (rows, totals, now) => html`
+const recordsTable = rows => html`
   <table class="records-table">
-    <thead><tr><th>Student</th><th>Date</th><th>Time</th><th>Attendance</th><th>Key collected</th></tr></thead>
+    <thead><tr><th>Student</th><th>Date</th><th>Time</th></tr></thead>
     <tbody>${rows.map(row => html`
       <tr>
-        <td><strong>${row.login}</strong>${totalsNote(totals.get(row.uid))}</td>
+        <td><strong>${row.login}</strong></td>
         <td>${formatDay(row.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</td>
-        <td>${formatRange(row)}</td>
-        <td>${statusBadge(row, now)}</td>
-        <td>${isKeyCollectable(row, now) ? collectButton(row) : formatTimestamp(row.collected_at)}</td>
+        <td>${formatRange(row)} ${row.cancelled_at && html`<span class="status bad">Cancelled</span>`}</td>
       </tr>`)}
     </tbody>
   </table>`;
 
-const count = (number, noun) => number > 0 && `${number} ${noun}${number === 1 ? '' : 's'}`;
-
-function totalsNote({ noShows, lateCancellations }) {
-  const parts = [count(noShows, 'no-show'), count(lateCancellations, 'late cancellation')].filter(Boolean);
-  return parts.length > 0 && html`<small>${parts.join(' · ')}</small>`;
-}
-
-/** The only way the app learns that a student came. */
-const collectButton = row => html`
-  <button type="button" class="secondary" data-action="collect" data-id="${row.id}">Collect key</button>`;
-
 /** Downloads the records that match the current filters. */
 export function exportCsv({ records, filters, now }) {
-  const csv = toCsv(filterRecords(records, filters, now), now);
+  const csv = toCsv(filterRecords(records, filters, now));
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   link.download = '1337-interview-room-records.csv';

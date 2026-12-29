@@ -6,6 +6,10 @@ import {
   BOOKED_EARLIER, TODAY,
   addProfile, addReservation, createSite, platformHeaders, setCampusTime
 } from './helpers.js';
+import { settings } from '../shared/rules.js';
+
+// These rules are paused on the site for now.
+settings.trackAttendance = true;
 
 const staff = platformHeaders('staff');
 const late = platformHeaders('late');

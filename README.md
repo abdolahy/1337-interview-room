@@ -1,6 +1,6 @@
 # 1337 Reservations
 
-Booking for the interview room in the Working Space, opposite C4. Students reserve the room on a shared calendar instead of writing to Bocal, and Bocal gets one place to see reservations and record key collection.
+Booking for the interview room in the Working Space, opposite C4. Students reserve the room on a shared calendar instead of writing to Bocal, and Bocal gets one place to see who booked and when.
 
 This is a **review prototype**, not an official campus service. It runs on your own computer with fictional accounts and sample bookings.
 
@@ -48,9 +48,8 @@ To get later changes, run `git pull` and start the app again.
 ### As Bocal staff
 
 1. Sign out, then choose **Sign in as staff**.
-2. The page lists who booked, whether they attended, and when they collected the key. Search or filter it as needed.
-3. Choose **Collect key** on today's sample interview. This records that the student attended.
-4. Choose **Export CSV** to download the records.
+2. The page lists who booked, and for when. Search or filter it as needed.
+3. Choose **Export CSV** to download the bookings shown.
 
 ### Install it as an app
 
@@ -62,31 +61,19 @@ To start again with fresh sample data, stop the server and run `npm run reset`.
 
 ## Room rules in the app
 
-- Bookings are made at least one calendar day ahead, except for time released by a no-show, in 15-minute steps, at any time of day.
+- Bookings are made at least one calendar day ahead, in 15-minute steps, at any time of day.
 - Two bookings can never overlap. The first one confirmed gets the room.
 - Students see that a time is taken, but not by whom. Only staff see names.
 - The app never asks for an email or other personal details. It stores the Intra login and the booking.
 - Bocal's notice is recorded automatically with each booking.
-- A key can be recorded as collected from 30 minutes before the interview until it ends.
-- A booking can be cancelled until it starts, unless the key has been collected.
-
-### No-shows and late changes
-
-| Situation | What happens |
-| --- | --- |
-| The key is not collected within 15 minutes of the start | The booking is recorded as a **no-show**, and other students can book the rest of the time that day |
-| The student arrives late | Staff can still record the key until the interview ends, which clears the no-show, unless someone else has booked the time |
-| The student cancels on the interview day | Recorded as a **late cancellation** |
-
-Staff see each student's totals in the records. Nobody is blocked from booking.
+- A booking can be cancelled until it starts.
 
 ## Questions for Bocal
 
 These need a decision before any real use:
 
 - **Approval and hosting:** may the service run for the campus, and where?
-- **Key returns:** the app records when a key is collected, not when it is returned. Should staff record returns too?
-- **No-shows:** is 15 minutes the right limit, and should repeated no-shows block new bookings?
+- **Attendance:** the app does not record who came or who collected the key. Should it?
 - **Booking limits:** there is no maximum length or number of bookings per student. Is one needed?
 - **Data retention:** how long should reservation records be kept?
 - **Discord:** may students book from Discord? Their Intra login cannot be verified there, so staff would check it at key collection.

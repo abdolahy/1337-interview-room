@@ -3,9 +3,12 @@ import { test } from 'node:test';
 import { campusInstant } from '../scripts/lib/demo-data.mjs';
 import {
   hasEnded, hasStarted, isBookableDay, isCancellable, isKeyCollectable, isKeyMissed,
-  isLateCancellation, isNoShow, isValidRange, releaseNoShows
+  isLateCancellation, isNoShow, isValidRange, releaseNoShows, settings
 } from '../shared/rules.js';
 import { campusNow, formatMinute, isValidDay, shiftDay } from '../shared/time.js';
+
+// These rules are paused on the site for now.
+settings.trackAttendance = true;
 
 const DAY = '2026-06-15';
 const reservation = {

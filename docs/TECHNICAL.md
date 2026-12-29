@@ -51,13 +51,13 @@ The browser asks the server for data and draws the page. The browser hides actio
 | Route | Who | Purpose |
 | --- | --- | --- |
 | `GET /api/session` | Signed in | Current account and campus time |
-| `GET /api/calendar?from=YYYY-MM-DD` | Signed in | Seven days of booked times, without names, and any time released today |
+| `GET /api/calendar?from=YYYY-MM-DD` | Signed in | Seven days of booked times, without names, and any time released today while attendance is tracked |
 | `GET /api/mine` | Signed in | The caller's own bookings |
 | `POST /api/book` | Approved student | Reserve a time |
 | `POST /api/cancel` | Owner or staff | Cancel a booking |
 | `GET /api/staff` | Staff | All records |
-| `POST /api/collect` | Staff | Record key collection |
-| `POST /api/attendance` | Staff | Correct a no-show, or undo the correction. The staff page does not offer this for now |
+| `POST /api/collect` | Staff | Record key collection. Not offered on the staff page for now |
+| `POST /api/attendance` | Staff | Correct a no-show, or undo the correction. Only works while attendance is tracked |
 
 Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 
@@ -72,7 +72,7 @@ Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 
 Times are minutes since midnight and days are `YYYY-MM-DD`, always in campus time. Morocco has used GMT all year since September 2026, so the app uses GMT directly instead of relying on each computer's time zone data (see `shared/time.js`). Demo mode uses separate `demo_` tables for reservations and reminders. The app does not collect email addresses: Intra sends one at sign-in and it is ignored. The `availability` and `staff_invites` tables, and the `email` and `returned_` columns, come from earlier versions and are unused.
 
-No-shows and late cancellations are worked out from these times rather than stored, so no scheduled job is needed. The 15-minute limit is `NO_SHOW_GRACE_MINUTES` in `shared/rules.js`.
+Attendance tracking is written and tested but paused with `settings.trackAttendance` in `shared/rules.js`. When it is on, a booking whose key is not collected within 15 minutes is a no-show and the rest of its time reopens the same day. The staff page would then need a way to record collected keys again.
 
 Locally, data is stored in `.data/`, which Git ignores.
 

@@ -1,13 +1,11 @@
 // Staff record queries. No DOM access, so Node can test them.
 
-import { hasEnded, isLateCancellation, isNoShow } from '../shared/rules.js';
+import { hasEnded } from '../shared/rules.js';
 import { formatMinute } from '../shared/time.js';
 
 const STATUS_FILTERS = {
   all: () => true,
   active: (row, now) => !row.cancelled_at && !hasEnded(row, now),
-  attended: hasAttended,
-  noshow: isNoShow,
   cancelled: row => Boolean(row.cancelled_at)
 };
 
@@ -17,12 +15,7 @@ const CSV_COLUMNS = {
   start: row => formatMinute(row.start),
   end: row => formatMinute(row.end),
   booked_at: row => row.created_at,
-  notified_at: row => row.notified_at,
-  collected_at: row => row.collected_at,
-  collected_by: row => row.collector_login,
-  cancelled_at: row => row.cancelled_at,
-  cancelled_by: row => row.canceller_login,
-  attendance: attendanceOutcome
+  cancelled_at: row => row.cancelled_at
 };
 
 /** `text` matches part of a login or date; an empty `day` matches every day. */
@@ -34,34 +27,12 @@ export function filterRecords(rows, { text = '', status = 'all', day = '' }, now
     && STATUS_FILTERS[status](row, now));
 }
 
-export function toCsv(rows, now) {
+export function toCsv(rows) {
   const lines = [
     Object.keys(CSV_COLUMNS),
-    ...rows.map(row => Object.values(CSV_COLUMNS).map(value => value(row, now)))
+    ...rows.map(row => Object.values(CSV_COLUMNS).map(value => value(row)))
   ];
   return lines.map(cells => cells.map(csvCell).join(',')).join('\n');
-}
-
-function attendanceOutcome(row, now) {
-  if (isNoShow(row, now)) return 'no-show';
-  if (isLateCancellation(row)) return 'late cancellation';
-  return hasAttended(row) ? 'attended' : row.attendance;
-}
-
-function hasAttended(row) {
-  return Boolean(row.collected_at) || row.attendance === 'attended';
-}
-
-/** Map of student uid to { noShows, lateCancellations }. */
-export function attendanceTotals(rows, now) {
-  const totals = new Map();
-  for (const row of rows) {
-    const student = totals.get(row.uid) ?? { noShows: 0, lateCancellations: 0 };
-    if (isNoShow(row, now)) student.noShows += 1;
-    if (isLateCancellation(row)) student.lateCancellations += 1;
-    totals.set(row.uid, student);
-  }
-  return totals;
 }
 
 /** A leading apostrophe stops spreadsheets from running a value as a formula. */

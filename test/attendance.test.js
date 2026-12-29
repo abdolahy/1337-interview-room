@@ -2,12 +2,15 @@
 
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { isLateCancellation, isNoShow } from '../shared/rules.js';
+import { isLateCancellation, isNoShow, settings } from '../shared/rules.js';
 import { campusNow } from '../shared/time.js';
 import {
   BOOKED_EARLIER, TODAY, TOMORROW, YESTERDAY,
   addProfile, addReservation, createSite, platformHeaders, setCampusTime
 } from './helpers.js';
+
+// These rules are paused on the site for now.
+settings.trackAttendance = true;
 
 const staff = platformHeaders('staff');
 const student = platformHeaders('student');

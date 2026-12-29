@@ -117,7 +117,7 @@ test('a reservation that has started can no longer be cancelled', async t => {
   await site.reserve(request(TOMORROW));
   setCampusTime(t, TOMORROW, 16 * 60);
   const reply = await site.command('room-cancel', findBooking(site).id);
-  assert.match(reply.content, /Only unstarted reservations/);
+  assert.match(reply.content, /only be cancelled before it starts/);
 });
 
 test('the reminder command restores a missing reminder', async t => {
