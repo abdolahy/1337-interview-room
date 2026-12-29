@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import worker from '../worker/index.js';
-const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('../drizzle/0000_rooms.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0001_intra_auth.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0002_demo.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0003_handover_actors.sql',import.meta.url),'utf8'));
+const sql=new DatabaseSync(':memory:');sql.exec(readFileSync(new URL('../drizzle/0000_rooms.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0001_intra_auth.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0002_demo.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0003_handover_actors.sql',import.meta.url),'utf8'));sql.exec(readFileSync(new URL('../drizzle/0004_discord.sql',import.meta.url),'utf8'));
 const env={DB:{prepare(s){return{bind(...args){const st=sql.prepare(s);return{async first(){return st.get(...args)||null},async all(){return{results:st.all(...args)}},async run(){return{meta:{changes:st.run(...args).changes}}}}}}}}};
 const root='https://room.test';
 const headers=(uid,email)=>({'oai-authenticated-user-id':uid,'oai-authenticated-user-email':email,'origin':root,'content-type':'application/json'});

@@ -39,3 +39,6 @@ The first local startup adds a fictional sample reservation and open availabilit
 ## Production status
 
 This is a prototype for review, not an official 1337 campus deployment. The 42 OAuth integration is present as code but deliberately disabled in this local demo. Live OAuth must be verified end-to-end, including the registered callback, real student eligibility and token rotation, before campus rollout. The local demo has no real student accounts, deployment credentials, host project IDs, or real reservation records. Staff must receive institutional approval and verified role assignments before use with real student data.
+
+### Discord alternative (review only)
+See [discord-app/README.md](discord-app/README.md) for the optional signed interaction endpoint, guild command registration and encrypted DM reminder job. It shares the same availability and bookings; it does not read Discord messages, the Intra directory, or other students' records. Disabled by default, and no real Discord app has been installed. Testing uses synthetic events.

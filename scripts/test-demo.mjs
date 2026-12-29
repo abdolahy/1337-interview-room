@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../worker/index.js';
-const db=new DatabaseSync(':memory:');for(const f of ['0000_rooms.sql','0001_intra_auth.sql','0002_demo.sql','0003_handover_actors.sql'])db.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
+const db=new DatabaseSync(':memory:');for(const f of ['0000_rooms.sql','0001_intra_auth.sql','0002_demo.sql','0003_handover_actors.sql','0004_discord.sql'])db.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
 const DB={prepare(s){return{bind(...args){const st=db.prepare(s);return {async first(){return st.get(...args)||null},async all(){return {results:st.all(...args)}},async run(){return {meta:{changes:st.run(...args).changes}}}}}}},async batch(stmts){for(const st of stmts)await st.run()}};
 const origin='https://rooms.example',env={DEMO_MODE:'1',INITIAL_STAFF_EMAIL:'owner@example.com',DB};
 const owner={'oai-authenticated-user-id':'owner','oai-authenticated-user-email':'owner@example.com'};
