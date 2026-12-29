@@ -4,12 +4,12 @@ import worker from '../worker/index.js';
 import { resetRateLimits } from '../worker/rate-limit.js';
 
 export const ORIGIN = 'https://rooms.test';
-export const YESTERDAY = '2026-06-14';
+const YESTERDAY = '2026-06-14';
 export const TODAY = '2026-06-15';
 export const TOMORROW = '2026-06-16';
 export const NOON = 12 * 60;
 /** `created_at` of a booking made in good time for TODAY. */
-export const BOOKED_EARLIER = '2026-06-10T09:00:00.000Z';
+const BOOKED_EARLIER = '2026-06-10T09:00:00.000Z';
 
 export const OWNER_EMAIL = 'owner@example.invalid';
 export const DEMO_ENV = { DEMO_MODE: '1', INITIAL_STAFF_EMAIL: OWNER_EMAIL };
@@ -61,7 +61,7 @@ export async function createDemoSite(t) {
 }
 
 /** Headers of a signed-in demo account. */
-export async function signInToDemo(site, role) {
+async function signInToDemo(site, role) {
   const response = await site.post('/api/demo-login', OWNER, { role });
   return { ...OWNER, cookie: cookiePair(response, '__Host-reservation42'), 'x-room-portal': role };
 }

@@ -1,5 +1,5 @@
 import { REMINDER_MINUTES } from '../../shared/rules.js';
-import { formatMinute, campusNow } from '../../shared/time.js';
+import { campusNow, formatMinute } from '../../shared/time.js';
 import { insertBooking, LIMIT_MESSAGE, queries } from '../bookings.js';
 import { sendDirectMessage } from './client.js';
 import { isDiscordId } from './config.js';
@@ -53,7 +53,8 @@ export async function reserveFromText(env, { discordId, requestId, text, isDirec
     confirmation,
     canRemind
       ? `The bot will remind you by direct message ${REMINDER_MINUTES} minutes before.`
-      : 'Discord does not let the bot message you, so you will not get a reminder. To get one next time, allow direct messages from the bot or join a server that has it.',
+      : 'Discord does not let the bot message you, so you will not get a reminder. '
+        + 'To get one next time, allow direct messages from the bot or join a server that has it.',
     `Collect the key at Bocal from ${REMINDER_MINUTES} minutes before, and return it as soon as you finish.`,
     'To cancel your last reservation, use /room-cancel.'
   ].join('\n');
