@@ -12,8 +12,7 @@ import { sendStaffNotice } from './staff-notice.js';
  */
 export async function reserveFromText(env, { discordId, requestId, text }) {
   const { first, run } = queries(env);
-  const now = campusNow();
-  const request = parseRequest(text, now);
+  const request = parseRequest(text, campusNow());
   if (request.error) return request.error;
   if (!isDiscordId(requestId)) return 'Invalid request.';
 
@@ -33,7 +32,7 @@ export async function reserveFromText(env, { discordId, requestId, text }) {
   const id = `discord-${requestId}`;
   const remindersEnabled = areRemindersEnabled(env);
   if (!await first('SELECT id FROM reservations WHERE id = ? AND uid = ?', id, uid)) {
-    if (!await insertBooking(run, { id, uid, ...request, createdAt }, now)) {
+    if (!await insertBooking(run, { id, uid, ...request, createdAt })) {
       return 'That time is unavailable or already reserved. Choose another time.';
     }
     if (remindersEnabled) {

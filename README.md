@@ -73,7 +73,7 @@ To start again with fresh sample data, stop the server and run `npm run reset`.
 These need a decision before any real use:
 
 - **Approval and hosting:** may the service run for the campus, and where?
-- **Attendance:** the app does not record who came or who collected the key. Should it?
+- **Attendance:** the app does not record who came, collected the key or returned it. Should it?
 - **Booking limits:** there is no maximum length or number of bookings per student. Is one needed?
 - **Data retention:** how long should reservation records be kept?
 - **Discord:** may students book from Discord? Their Intra login cannot be verified there, so staff would check it at key collection.

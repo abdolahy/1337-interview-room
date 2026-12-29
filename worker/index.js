@@ -15,12 +15,11 @@ const CONTENT_SECURITY_POLICY = [
   "img-src 'self' data:",
   "object-src 'none'",
   "base-uri 'none'",
-  "frame-ancestors 'self' https://chatgpt.com"
+  "frame-ancestors 'self'"
 ].join('; ');
 
 const staticHeaders = type => ({
   'content-type': type,
-  'cache-control': 'no-store',
   'x-content-type-options': 'nosniff'
 });
 
@@ -28,14 +27,18 @@ function servePage(env) {
   return new Response(PAGE.replace('__DEMO_MODE__', String(isDemo(env))), {
     headers: {
       ...staticHeaders('text/html; charset=utf-8'),
+      'cache-control': 'no-store',
       'referrer-policy': 'same-origin',
       'content-security-policy': CONTENT_SECURITY_POLICY
     }
   });
 }
 
-function serveAsset({ type, body, base64 }) {
-  return new Response(body ?? fromBase64(base64), { headers: staticHeaders(type) });
+/** Browsers keep the files but check for a new version on every load. */
+function serveAsset(req, { type, body, base64, etag }) {
+  const headers = { ...staticHeaders(type), 'cache-control': 'no-cache', etag };
+  if (req.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers });
+  return new Response(body ?? fromBase64(base64), { headers });
 }
 
 export default {
@@ -44,7 +47,7 @@ export default {
     const path = url.pathname;
 
     if (path === '/' || path === '/staff') return servePage(env);
-    if (Object.hasOwn(ASSETS, path)) return serveAsset(ASSETS[path]);
+    if (Object.hasOwn(ASSETS, path)) return serveAsset(req, ASSETS[path]);
     if (path === '/discord/interactions') return handleInteraction(req, env);
     if (path === '/discord/reminders') return deliverReminders(req, env);
     if (path === '/api/demo-login') return demoSignIn(req, env, url);

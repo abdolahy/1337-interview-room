@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  OWNER, TODAY, TOMORROW, YESTERDAY,
-  addReservation, countRows, createDemoSite, createSite, DEMO_ENV, platformHeaders, setCampusTime
+  OWNER, TODAY, TOMORROW,
+  countRows, createDemoSite, createSite, DEMO_ENV, platformHeaders
 } from './helpers.js';
 
 const BOOKING = { day: TOMORROW, start: 600, end: 645, agree: true };
@@ -63,21 +63,4 @@ test('demo bookings never reach the real tables', async t => {
   assert.equal(countRows(site, 'demo_reservations'), 1);
   assert.equal(countRows(site, 'reservations'), 0);
   assert.equal(countRows(site, 'availability'), 0);
-});
-
-test('a key can be handed over although an earlier key has no recorded return', async t => {
-  const site = await createDemoSite(t);
-  const student = { uid: 'demo:student', start: 600, end: 645 };
-  addReservation(site, {
-    ...student, id: 'earlier', day: YESTERDAY, collected_at: new Date().toISOString(), collected_by: 'demo:staff'
-  });
-  addReservation(site, { ...student, id: 'current', day: TODAY });
-  setCampusTime(t, TODAY, 600);
-  assert.equal((await site.post('/api/collect', site.staff, { id: 'current' })).status, 200);
-
-  const { rows } = await (await site.get('/api/staff', site.staff)).json();
-  const record = rows.find(row => row.id === 'current');
-  assert.equal(record.collector_login, 'teststaff');
-  assert.ok(record.collected_at);
-  assert.equal('returned_at' in record, false);
 });

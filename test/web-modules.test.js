@@ -52,21 +52,17 @@ describe('free time ranges', () => {
 describe('staff records', () => {
   const now = { day: '2026-06-15', minute: 720 };
   const record = (id, day, changes = {}) => ({
-    id, day, uid: 'student', login: 'sample_student',
-    start: 600, end: 660, created_at: '2026-06-01T09:00:00.000Z', notified_at: '2026-06-01T09:00:00.000Z',
-    collected_at: null, collector_login: null, cancelled_at: null, cancelled_by: null,
-    canceller_login: null, attendance: null, ...changes
+    id, day, login: 'sample_student', start: 600, end: 660,
+    created_at: '2026-06-01T09:00:00.000Z', cancelled_at: null, ...changes
   });
   const rows = [
-    record('upcoming', '2026-06-16', { uid: 'other', login: 'Other_student' }),
-    record('running', '2026-06-15', { end: 721, collected_at: '2026-06-15T09:00:00.000Z' }),
+    record('upcoming', '2026-06-16', { login: 'Other_student' }),
+    record('running', '2026-06-15', { end: 721 }),
     record('just-ended', '2026-06-15', { end: 720 }),
-    record('collected', '2026-06-10', { collected_at: '2026-06-10T09:00:00.000Z' }),
-    record('late', '2026-06-10', { cancelled_at: '2026-06-10T07:00:00.000Z', cancelled_by: 'student' }),
-    record('by-staff', '2026-06-10', { cancelled_at: '2026-06-10T07:00:00.000Z', cancelled_by: 'staff' }),
-    record('excused', '2026-06-09', { attendance: 'excused' }),
-    record('attended', '2026-06-08', { attendance: 'attended' }),
-    record('missed', '2026-06-07')
+    record('past', '2026-06-10'),
+    record('cancelled', '2026-06-10', { cancelled_at: '2026-06-09T07:00:00.000Z' }),
+    record('first-day', '2026-06-08'),
+    record('week-before', '2026-06-07')
   ];
   const idsFor = (filters = {}) =>
     filterRecords(rows, { text: '', status: 'all', day: '', ...filters }, now).map(row => row.id);
@@ -77,23 +73,23 @@ describe('staff records', () => {
 
   test('can be filtered by status', () => {
     assert.deepEqual(idsFor({ status: 'active' }), ['upcoming', 'running']);
-    assert.deepEqual(idsFor({ status: 'cancelled' }), ['late', 'by-staff']);
+    assert.deepEqual(idsFor({ status: 'cancelled' }), ['cancelled']);
   });
 
   test('can be searched by login, ignoring case, or by date', () => {
     assert.deepEqual(idsFor({ text: 'OTHER' }), ['upcoming']);
-    assert.deepEqual(idsFor({ text: '06-10' }), ['collected', 'late', 'by-staff']);
+    assert.deepEqual(idsFor({ text: '06-10' }), ['past', 'cancelled']);
   });
 
   test('can be combined with an exact day', () => {
-    assert.deepEqual(idsFor({ day: '2026-06-10', status: 'cancelled' }), ['late', 'by-staff']);
+    assert.deepEqual(idsFor({ day: '2026-06-10', status: 'cancelled' }), ['cancelled']);
   });
 
   test('fill the staff calendar with one week of active bookings and their logins', () => {
-    const week = bookingsInWeek(rows, '2026-06-08', now);
-    assert.deepEqual(week.map(row => row.id), ['collected', 'excused', 'attended']);
+    const week = bookingsInWeek(rows, '2026-06-08');
+    assert.deepEqual(week.map(row => row.id), ['past', 'first-day']);
     assert.ok(week.every(row => row.login === 'sample_student'));
-    assert.deepEqual(bookingsInWeek(rows, '2026-06-15', now).map(row => row.id), ['upcoming', 'running', 'just-ended']);
+    assert.deepEqual(bookingsInWeek(rows, '2026-06-15').map(row => row.id), ['upcoming', 'running', 'just-ended']);
   });
 
   test('export to CSV with a heading and one line per record', () => {

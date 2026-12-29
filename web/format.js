@@ -1,6 +1,6 @@
 // Dates, times and statuses as people read them.
 
-import { hasEnded, isKeyMissed, isLateCancellation, isNoShow, settings } from '../shared/rules.js';
+import { hasEnded } from '../shared/rules.js';
 import { CAMPUS_TIME_ZONE, middayUtc, shiftDay } from '../shared/time.js';
 
 const timestampFormat = new Intl.DateTimeFormat('en-GB', {
@@ -30,24 +30,11 @@ export function formatClock(minute) {
 
 export const formatRange = ({ start, end }) => `${formatClock(start)} – ${formatClock(end)}`;
 
-export const formatTimestamp = timestamp =>
-  timestamp ? timestampFormat.format(new Date(timestamp)) : '—';
+export const formatTimestamp = timestamp => timestampFormat.format(new Date(timestamp));
 
-const CORRECTED_STATUS = {
-  attended: { label: 'Attended', tone: 'good' },
-  excused: { label: 'Excused', tone: '' }
-};
-
-/** `tone` is the modifier class of the status badge. */
+/** `tone` is the modifier class for the colours. */
 export function reservationStatus(reservation, now) {
-  if (isLateCancellation(reservation)) return { label: 'Cancelled late', tone: 'bad' };
   if (reservation.cancelled_at) return { label: 'Cancelled', tone: 'bad' };
-  if (isNoShow(reservation, now)) return { label: 'No-show', tone: 'bad' };
-  if (isKeyMissed(reservation, now)) return CORRECTED_STATUS[reservation.attendance];
-  const ended = hasEnded(reservation, now);
-  if (settings.trackAttendance && reservation.collected_at) {
-    return { label: ended ? 'Attended' : 'Key collected', tone: 'good' };
-  }
-  if (ended) return { label: 'Past interview', tone: '' };
+  if (hasEnded(reservation, now)) return { label: 'Past interview', tone: 'past' };
   return { label: 'Reserved', tone: '' };
 }

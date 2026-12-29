@@ -1,6 +1,6 @@
 // The staff page: filters and the table of who booked and when.
 
-import { emptyState, pageIntro } from './components.js';
+import { emptyState, pageIntro, statusBadge } from './components.js';
 import { byId, setContent } from './dom.js';
 import { formatDay, formatRange } from './format.js';
 import { html } from './html.js';
@@ -51,7 +51,7 @@ const recordsTable = rows => html`
       <tr>
         <td><strong>${row.login}</strong></td>
         <td>${formatDay(row.day, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</td>
-        <td>${formatRange(row)} ${row.cancelled_at && html`<span class="status bad">Cancelled</span>`}</td>
+        <td>${formatRange(row)} ${row.cancelled_at && statusBadge('Cancelled', 'bad')}</td>
       </tr>`)}
     </tbody>
   </table>`;

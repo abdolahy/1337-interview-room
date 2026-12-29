@@ -31,7 +31,6 @@
   --nav-button-text: #79797d;
 
   --good: #00babc;
-  --good-badge: #39803a;
   --bad: #ed8179;
   --bad-badge: #c4505c;
   --neutral: #8a8d96;
@@ -748,12 +747,6 @@ body.signed-out .main {
   background: #02c4c70f;
 }
 
-/* Time reopened today stands out from the closed day around it. */
-.closed .cellblock.open {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--calendar);
-}
-
 .cellblock.res {
   border-color: var(--reserved-line);
   background: var(--reserved);
@@ -937,10 +930,6 @@ body.signed-out .main {
   font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
-}
-
-.status.good {
-  background: var(--good-badge);
 }
 
 .status.bad {

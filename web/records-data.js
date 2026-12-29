@@ -1,6 +1,6 @@
 // Staff record queries. No DOM access, so Node can test them.
 
-import { hasEnded, releaseNoShows } from '../shared/rules.js';
+import { hasEnded } from '../shared/rules.js';
 import { formatMinute, shiftDay } from '../shared/time.js';
 
 const STATUS_FILTERS = {
@@ -36,10 +36,9 @@ export function toCsv(rows) {
 }
 
 /** The bookings on the staff calendar for the seven days from `firstDay`. */
-export function bookingsInWeek(rows, firstDay, now) {
+export function bookingsInWeek(rows, firstDay) {
   const lastDay = shiftDay(firstDay, 6);
-  const active = rows.filter(row => !row.cancelled_at && row.day >= firstDay && row.day <= lastDay);
-  return releaseNoShows(active, now).rows;
+  return rows.filter(row => !row.cancelled_at && row.day >= firstDay && row.day <= lastDay);
 }
 
 /** A leading apostrophe stops spreadsheets from running a value as a formula. */

@@ -11,18 +11,17 @@ const DEFAULT_START = 9 * 60;
 const DEFAULT_DURATION = 45;
 
 /**
- * Opens the booking form, for tomorrow unless a `range` is given. Today can be
- * chosen only with `allowToday`. `onSubmit` receives the booking and may throw;
- * the error is then shown in the form.
+ * Opens the booking form, for tomorrow unless a `range` is given. `onSubmit`
+ * receives the booking and may throw; the error is then shown in the form.
  */
-export function openBookingDialog({ today, allowToday, range, onSubmit }) {
+export function openBookingDialog({ today, range, onSubmit }) {
   const tomorrow = shiftDay(today, 1);
   const { day, start, end } = range ?? {
     day: tomorrow,
     start: DEFAULT_START,
     end: DEFAULT_START + DEFAULT_DURATION
   };
-  openDialog('Reserve interview room', bookingForm({ firstDay: allowToday ? today : tomorrow, day, start, end }));
+  openDialog('Reserve interview room', bookingForm({ firstDay: tomorrow, day, start, end }));
 
   const form = byId('booking-form');
   keepDuration(form.elements.start, form.elements.end);

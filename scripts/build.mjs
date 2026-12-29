@@ -1,6 +1,7 @@
 // Bundles web/ and shared/ into one generated module, because the Worker has no
 // file system to read them from at runtime.
 
+import { createHash } from 'node:crypto';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
@@ -23,11 +24,16 @@ async function readAsset(path) {
   return type && { type: `${type}; charset=utf-8`, body: await read(path) };
 }
 
+/** Changes with the content, so that browsers can tell whether their copy is current. */
+const etagOf = content => `"${createHash('sha256').update(content).digest('base64url').slice(0, 16)}"`;
+
 const assets = {};
 for (const [folder, urlPath] of FOLDERS) {
   for (const name of (await readdir(new URL(`${folder}/`, root))).sort()) {
     const asset = await readAsset(`${folder}/${name}`);
-    if (asset) assets[ROOT_FILES.includes(name) ? `/${name}` : urlPath + name] = asset;
+    if (!asset) continue;
+    const path = ROOT_FILES.includes(name) ? `/${name}` : urlPath + name;
+    assets[path] = { ...asset, etag: etagOf(asset.body ?? asset.base64) };
   }
 }
 

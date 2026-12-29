@@ -9,14 +9,9 @@ import { test } from 'node:test';
 import { deleteDatabase, openDatabase } from '../scripts/lib/database.mjs';
 import { campusInstant, seedDemoData } from '../scripts/lib/demo-data.mjs';
 import { REVIEWER_EMAIL, createReviewServer } from '../scripts/lib/review-server.mjs';
-import { isKeyCollectable, isLateCancellation, isNoShow, settings } from '../shared/rules.js';
-import { campusNow } from '../shared/time.js';
 import {
-  DEMO_ENV, NOON, TODAY, TOMORROW, YESTERDAY, addProfile, addReservation, countRows, createSite
+  DEMO_ENV, NOON, TODAY, TOMORROW, addProfile, addReservation, countRows, createSite
 } from './helpers.js';
-
-// The samples also cover the attendance rules, which are paused for now.
-settings.trackAttendance = true;
 
 function temporaryDatabase(t) {
   const folder = mkdtempSync(join(tmpdir(), 'reservations-test-'));
@@ -61,33 +56,15 @@ test('concurrent batches do not interfere with each other', async t => {
 });
 
 const findBookings = site => site.sqlite.prepare('SELECT * FROM demo_reservations ORDER BY day, start').all();
-const isCollectableNow = date => booking => isKeyCollectable(booking, campusNow(date));
 
-test('sample data shows every state of a reservation', async t => {
+test('sample data has past, cancelled, current and upcoming bookings', async t => {
   const site = createSite(t, DEMO_ENV);
   await seedDemoData(site.env);
   const bookings = findBookings(site);
-  const now = campusNow();
-  const states = {
-    collected: booking => booking.collected_at && booking.collected_by === 'demo:staff',
-    'cancelled in time': booking => booking.cancelled_at && !isLateCancellation(booking),
-    'cancelled late': isLateCancellation,
-    'no-show': booking => isNoShow(booking, now),
-    excused: booking => booking.attendance === 'excused' && booking.attendance_by === 'demo:staff',
-    'key collectable now': isCollectableNow(),
-    upcoming: booking => booking.day > now.day
-  };
-  for (const [state, matches] of Object.entries(states)) assert.ok(bookings.some(matches), state);
-});
-
-test('sample data has a no-show of the test student and a student with several', async t => {
-  const site = createSite(t, DEMO_ENV);
-  await seedDemoData(site.env);
-  const missed = findBookings(site)
-    .filter(booking => isNoShow(booking, campusNow()) || isLateCancellation(booking))
-    .map(booking => booking.uid);
-  assert.equal(missed.filter(uid => uid === 'demo:student').length, 1);
-  assert.equal(missed.filter(uid => uid === 'demo:sample-visitor').length, 3);
+  assert.ok(bookings.some(booking => booking.day < TODAY && !booking.cancelled_at));
+  assert.ok(bookings.some(booking => booking.cancelled_at));
+  assert.ok(bookings.some(booking => booking.day === TODAY));
+  assert.ok(bookings.some(booking => booking.day > TODAY));
 });
 
 test('sample data is fictional and stays out of the real tables', async t => {
@@ -113,33 +90,21 @@ test('adding sample data twice changes nothing', async t => {
   assert.deepEqual(findBookings(site), before);
 });
 
-test('at any time of day there is a key to hand over, inside the day', async t => {
-  for (const minute of [0, 1, 14, 15, NOON, 1410, 1425, 1439]) {
-    const site = createSite(t, DEMO_ENV);
-    const date = campusInstant(TODAY, minute);
-    await seedDemoData(site.env, date);
-    const [current] = findBookings(site).filter(isCollectableNow(date));
-    assert.equal(current.start, minute - minute % 15, `minute ${minute}`);
-    assert.equal(current.end, Math.min(current.start + 60, 1440), `minute ${minute}`);
-  }
-});
-
-test('starting again on another day adds a new key to hand over', async t => {
+test('upcoming samples are added again once they have passed', async t => {
   const site = createSite(t, DEMO_ENV);
   await seedDemoData(site.env);
-  const date = campusInstant(TOMORROW, 5);
-  await seedDemoData(site.env, date);
-  assert.equal(findBookings(site).filter(isCollectableNow(date)).length, 1);
+  const before = findBookings(site).length;
+  await seedDemoData(site.env, campusInstant('2026-06-25', NOON));
+  const bookings = findBookings(site);
+  assert.equal(bookings.length, before + 4);
+  assert.ok(bookings.some(booking => booking.day > '2026-06-25'));
 });
 
-test('sample bookings never overlap bookings from an older database', async t => {
+test('sample bookings never overlap existing bookings', async t => {
   const site = createSite(t, DEMO_ENV);
   addProfile(site, { uid: 'demo:sample' });
-  const collected = { uid: 'demo:sample', collected_at: 'noted', collected_by: 'demo:sample' };
-  addReservation(site, { ...collected, id: 'now', day: TODAY, start: NOON - 60, end: NOON + 15 });
-  addReservation(site, { ...collected, id: 'next', day: TODAY, start: NOON + 45, end: NOON + 90 });
-  addReservation(site, { id: 'sample-booking', uid: 'demo:sample', day: TOMORROW, start: 600, end: 645 });
-  addReservation(site, { id: 'before', uid: 'demo:sample', day: YESTERDAY, start: 0, end: 1440 });
+  addReservation(site, { id: 'today', uid: 'demo:sample', day: TODAY, start: 0, end: 1440 });
+  addReservation(site, { id: 'tomorrow', uid: 'demo:sample', day: TOMORROW, start: 630, end: 660 });
   await seedDemoData(site.env);
 
   const active = findBookings(site).filter(booking => !booking.cancelled_at);
@@ -147,8 +112,6 @@ test('sample bookings never overlap bookings from an older database', async t =>
     const next = active[index + 1];
     assert.ok(next?.day !== booking.day || next.start >= booking.end, `${booking.id} overlaps`);
   }
-  const current = active.find(isCollectableNow());
-  assert.deepEqual([current.start, current.end], [NOON + 15, NOON + 45]);
 });
 
 /** Starts the review server on a free port: request(options, body) -> { status, headers, text }. */

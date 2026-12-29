@@ -31,13 +31,8 @@ export function renderCalendar(main, state) {
   byId('calendar-scroll').scrollTo(left, top);
 }
 
-function calendarPage({ me, now, week, bookings, reopened, mine }) {
-  const onDay = (ranges, day) => ranges.filter(range => range.day === day);
+function calendarPage({ me, now, week, bookings, mine }) {
   const days = Array.from({ length: 7 }, (_, i) => shiftDay(week, i));
-  const bookableRanges = (day, booked) => {
-    if (IS_STAFF_PORTAL) return [];
-    return isBookableDay(day, now) ? freeRanges(booked) : onDay(reopened, day);
-  };
   return html`
     ${pageIntro('Room calendar')}
     ${!me.approved && html`
@@ -61,10 +56,7 @@ function calendarPage({ me, now, week, bookings, reopened, mine }) {
           <div class="hours">${Array.from({ length: 24 }, (_, hour) => html`
             <div class="hour">${formatClock(hour * 60)}</div>`)}
           </div>
-          ${days.map(day => {
-            const booked = onDay(bookings, day);
-            return dayColumn({ day, booked, free: bookableRanges(day, booked), mine, now });
-          })}
+          ${days.map(day => dayColumn(day, bookings.filter(booking => booking.day === day), mine, now))}
         </div>
       </div>
       <div class="hint">${HINT}</div>
@@ -76,9 +68,11 @@ const dayHeading = (day, now) => html`
     ${formatDay(day, { weekday: 'short' })} ${Number(day.slice(5, 7))}/${Number(day.slice(8))}
   </div>`;
 
-function dayColumn({ day, booked, free, mine, now }) {
+function dayColumn(day, booked, mine, now) {
+  const isOpen = isBookableDay(day, now);
+  const free = isOpen && !IS_STAFF_PORTAL ? freeRanges(booked) : [];
   return html`
-    <div class="daycol ${!isBookableDay(day, now) && 'closed'}" data-day="${day}" aria-label="${day}">
+    <div class="daycol ${!isOpen && 'closed'}" data-day="${day}" aria-label="${day}">
       ${free.map(range => block(range, 'open', 'Available'))}
       ${booked.map(booking => bookingBlock(booking, mine, now))}
     </div>`;

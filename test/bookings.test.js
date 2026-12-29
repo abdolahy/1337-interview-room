@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ORIGIN, TODAY, TOMORROW, YESTERDAY,
+  ORIGIN, TODAY, TOMORROW,
   addProfile, addReservation, createSite, platformHeaders, setCampusTime
 } from './helpers.js';
 
@@ -80,7 +80,7 @@ test("the calendar hides other students' identities and booking IDs", async t =>
   await site.book(student);
   const calendar = await (await site.get(`/api/calendar?from=${TOMORROW}`, other)).json();
   assert.deepEqual(calendar, {
-    rows: [{ day: TOMORROW, start: 600, end: 645, own_id: null }], open: []
+    rows: [{ day: TOMORROW, start: 600, end: 645, own_id: null }]
   });
 });
 
@@ -109,6 +109,15 @@ test('students see only their own bookings in their list', async t => {
   assert.deepEqual(await list(other), []);
 });
 
+test('staff see the login behind each booking', async t => {
+  const site = createBookingSite(t);
+  await site.book(student);
+  const { rows } = await (await site.get('/api/staff', staff)).json();
+  assert.deepEqual(rows.map(({ login, day, start, end }) => [login, day, start, end]), [
+    ['student', TOMORROW, 600, 645]
+  ]);
+});
+
 test('students cannot open the staff records', async t => {
   const site = createBookingSite(t);
   assert.equal((await site.get('/api/staff', student)).status, 403);
@@ -128,13 +137,13 @@ test("a student cannot cancel another student's booking", async t => {
   assert.equal(site.findReservation(id).cancelled_at, null);
 });
 
-test('staff can cancel a booking and the records name who did', async t => {
+test('staff can cancel a booking and the database records who did', async t => {
   const site = createBookingSite(t);
   const id = await site.bookId(student);
   assert.equal((await site.post('/api/cancel', staff, { id })).status, 200);
-  const { rows } = await (await site.get('/api/staff', staff)).json();
-  assert.equal(rows[0].canceller_login, 'bocal');
-  assert.ok(rows[0].cancelled_at);
+  const { cancelled_at: cancelledAt, cancelled_by: cancelledBy } = site.findReservation(id);
+  assert.ok(cancelledAt);
+  assert.equal(cancelledBy, 'staff');
 });
 
 test('a booking cannot be cancelled twice', async t => {
@@ -144,55 +153,18 @@ test('a booking cannot be cancelled twice', async t => {
   assert.equal((await site.post('/api/cancel', student, { id })).status, 400);
 });
 
-test('nobody can cancel a booking that has started or whose key was collected', async t => {
+test('nobody can cancel a booking that has started', async t => {
   const site = createBookingSite(t);
-  const id = await site.bookId(student);
-  setCampusTime(t, TOMORROW, 590);
-  await site.post('/api/collect', staff, { id });
-  assert.equal((await site.post('/api/cancel', staff, { id })).status, 400);
-
   addReservation(site, { id: 'started', uid: 'student', day: TODAY, start: 700, end: 730 });
   setCampusTime(t, TODAY, 700);
   assert.equal((await site.post('/api/cancel', student, { id: 'started' })).status, 400);
   assert.equal((await site.post('/api/cancel', staff, { id: 'started' })).status, 400);
 });
 
-test('staff can record the key from 30 minutes before the start until the end', async t => {
-  const attempts = [
-    [YESTERDAY, 600, 400], [TODAY, 569, 400], [TODAY, 570, 200],
-    [TODAY, 644, 200], [TODAY, 645, 400], [TOMORROW, 600, 400]
-  ];
-  for (const [day, minute, expected] of attempts) {
-    const site = createBookingSite(t);
-    addReservation(site, { id: 'interview', uid: 'student', day: TODAY, start: 600, end: 645 });
-    setCampusTime(t, day, minute);
-    const { status } = await site.post('/api/collect', staff, { id: 'interview' });
-    assert.equal(status, expected, `${day} minute ${minute}`);
-  }
-});
-
-test('the key for an interview just after midnight is collectable only that day', async t => {
-  const site = createBookingSite(t);
-  addReservation(site, { id: 'midnight', uid: 'student', day: TODAY, start: 0, end: 30 });
-  setCampusTime(t, YESTERDAY, 1435);
-  assert.equal((await site.post('/api/collect', staff, { id: 'midnight' })).status, 400);
-  setCampusTime(t, TODAY, 0);
-  assert.equal((await site.post('/api/collect', staff, { id: 'midnight' })).status, 200);
-});
-
-test('the key is recorded once, and only by staff', async t => {
-  const site = createBookingSite(t);
-  const id = await site.bookId(student);
-  setCampusTime(t, TOMORROW, 600);
-  assert.equal((await site.post('/api/collect', student, { id })).status, 403);
-  assert.equal((await site.post('/api/collect', staff, { id })).status, 200);
-  assert.equal((await site.post('/api/collect', staff, { id })).status, 400);
-});
-
 test('removed and unknown routes do not exist for students or staff', async t => {
   const site = createBookingSite(t);
   const id = await site.bookId(student);
-  for (const path of ['/api/open', '/api/close', '/api/return', '/api/notify', '/api/unknown']) {
+  for (const path of ['/api/open', '/api/close', '/api/collect', '/api/return', '/api/notify', '/api/attendance', '/api/unknown']) {
     for (const who of [student, other, staff]) {
       assert.equal((await site.post(path, who, { id, ...BOOKING })).status, 404, path);
     }

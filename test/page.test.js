@@ -70,6 +70,13 @@ test('every browser script is valid JavaScript', () => {
   }
 });
 
+test('a file that the browser already has is not sent again', async t => {
+  const site = createSite(t);
+  const etag = (await site.get('/assets/app.js')).headers.get('etag');
+  assert.equal((await site.get('/assets/app.js', { 'if-none-match': etag })).status, 304);
+  assert.equal((await site.get('/assets/app.js', { 'if-none-match': '"old"' })).status, 200);
+});
+
 test('unknown addresses are not found', async t => {
   const site = createSite(t);
   for (const path of ['/unknown', '/assets/unknown.js', '/assets/constructor']) {

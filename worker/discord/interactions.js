@@ -140,7 +140,7 @@ async function withOwnBooking(context, command) {
     return reply('Enter your reservation reference.');
   }
   const reservation = await context.first(
-    'SELECT id, day, start, end, notified_at, collected_at, cancelled_at FROM reservations WHERE id = ? AND uid = ?',
+    'SELECT id, day, start, end, cancelled_at FROM reservations WHERE id = ? AND uid = ?',
     id, context.uid
   );
   if (!reservation || reservation.cancelled_at) return reply('No active reservation with that reference.');

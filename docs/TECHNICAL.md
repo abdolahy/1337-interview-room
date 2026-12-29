@@ -34,7 +34,7 @@ The browser asks the server for data and draws the page. The browser hides actio
 | --- | --- |
 | `web/` | Page, styles and browser modules |
 | `shared/time.js` | Campus time and date helpers |
-| `shared/rules.js` | Booking, cancellation and key collection rules |
+| `shared/rules.js` | Booking and cancellation rules |
 | `worker/index.js` | Sends each request to the right part |
 | `worker/api.js` | API routes and who may use them |
 | `worker/bookings.js` | Database access, creating and cancelling bookings |
@@ -51,13 +51,11 @@ The browser asks the server for data and draws the page. The browser hides actio
 | Route | Who | Purpose |
 | --- | --- | --- |
 | `GET /api/session` | Signed in | Current account and campus time |
-| `GET /api/calendar?from=YYYY-MM-DD` | Signed in | Seven days of booked times, without names, and any time released today while attendance is tracked |
+| `GET /api/calendar?from=YYYY-MM-DD` | Signed in | Seven days of booked times, without names |
 | `GET /api/mine` | Signed in | The caller's own bookings |
 | `POST /api/book` | Approved student | Reserve a time |
 | `POST /api/cancel` | Owner or staff | Cancel a booking |
-| `GET /api/staff` | Staff | All records |
-| `POST /api/collect` | Staff | Record key collection. Not offered on the staff page for now |
-| `POST /api/attendance` | Staff | Correct a no-show, or undo the correction. Only works while attendance is tracked |
+| `GET /api/staff` | Staff | All bookings with logins, including cancelled ones |
 
 Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 
@@ -66,13 +64,11 @@ Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 | Table | Contents |
 | --- | --- |
 | `profiles` | Intra login, role and approval |
-| `reservations` | Day, start, end, and when it was created, notified, collected or cancelled, and by whom. Also staff corrections of no-shows |
+| `reservations` | Day, start, end, who booked, and when it was created, notified and cancelled |
 | `intra_sessions` | A hash of each session token and its expiry |
 | `discord_reminders` | Encrypted Discord recipient, removed after delivery |
 
-Times are minutes since midnight and days are `YYYY-MM-DD`, always in campus time. Morocco has used GMT all year since September 2026, so the app uses GMT directly instead of relying on each computer's time zone data (see `shared/time.js`). Demo mode uses separate `demo_` tables for reservations and reminders. The app does not collect email addresses: Intra sends one at sign-in and it is ignored. The `availability` and `staff_invites` tables, and the `email` and `returned_` columns, come from earlier versions and are unused.
-
-Attendance tracking is written and tested but paused with `settings.trackAttendance` in `shared/rules.js`. When it is on, a booking whose key is not collected within 15 minutes is a no-show and the rest of its time reopens the same day. The staff page would then need a way to record collected keys again.
+Times are minutes since midnight and days are `YYYY-MM-DD`, always in campus time. Morocco has used GMT all year since September 2026, so the app uses GMT directly instead of relying on each computer's time zone data (see `shared/time.js`). Demo mode uses separate `demo_` tables for reservations and reminders. The app does not collect email addresses: Intra sends one at sign-in and it is ignored. The `availability` and `staff_invites` tables, and the `email`, `collected_`, `returned_` and `attendance` columns, come from earlier versions and are unused.
 
 Locally, data is stored in `.data/`, which Git ignores.
 
@@ -93,7 +89,7 @@ Locally, data is stored in `.data/`, which Git ignores.
 npm test
 ```
 
-The tests run the real server code against a temporary in-memory database. They cover booking rules, conflicts, access control, sign-in, key collection, Discord requests and the browser's logic. 42 Intra and Discord are simulated.
+The tests run the real server code against a temporary in-memory database. They cover booking rules, conflicts, access control, sign-in, Discord requests and the browser's logic. 42 Intra and Discord are simulated.
 
 ## Before a real deployment
 

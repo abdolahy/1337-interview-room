@@ -67,7 +67,7 @@ test('the service worker is served from the root', async t => {
   const response = await createSite(t).get('/service-worker.js');
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /^text\/javascript/);
-  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('cache-control'), 'no-cache');
 });
 
 test('pages come from the network, with an offline page only when that fails', async t => {

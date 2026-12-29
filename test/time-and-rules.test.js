@@ -1,20 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { campusInstant } from '../scripts/lib/demo-data.mjs';
-import {
-  hasEnded, hasStarted, isBookableDay, isCancellable, isKeyCollectable, isKeyMissed,
-  isLateCancellation, isNoShow, isValidRange, releaseNoShows, settings
-} from '../shared/rules.js';
+import { hasEnded, hasStarted, isBookableDay, isCancellable, isValidRange } from '../shared/rules.js';
 import { campusNow, formatMinute, isValidDay, shiftDay } from '../shared/time.js';
 
-// These rules are paused on the site for now.
-settings.trackAttendance = true;
-
 const DAY = '2026-06-15';
-const reservation = {
-  uid: 'student', day: DAY, start: 600, end: 660, created_at: '2026-06-10T09:00:00.000Z',
-  notified_at: 'noted', collected_at: null, cancelled_at: null, attendance: null
-};
+const reservation = { day: DAY, start: 600, end: 660, cancelled_at: null };
 const at = (minute, day = DAY) => ({ day, minute });
 
 test('campus time is GMT, which Morocco has used all year since September 2026', () => {
@@ -68,86 +58,8 @@ test('an interview starts and ends at its exact minute', () => {
   assert.equal(hasStarted(reservation, at(1439, '2026-06-14')), false);
 });
 
-test('a reservation can be cancelled until it starts, unless the key was collected', () => {
+test('a reservation can be cancelled until it starts', () => {
   assert.equal(isCancellable(reservation, at(599)), true);
   assert.equal(isCancellable(reservation, at(600)), false);
-  assert.equal(isCancellable({ ...reservation, collected_at: 'noted' }, at(580)), false);
   assert.equal(isCancellable({ ...reservation, cancelled_at: 'noted' }, at(500)), false);
-});
-
-test('the key can be collected from 30 minutes before the start until the end', () => {
-  const allowed = [569, 570, 659, 660].map(minute => isKeyCollectable(reservation, at(minute)));
-  assert.deepEqual(allowed, [false, true, true, false]);
-  assert.equal(isKeyCollectable(reservation, at(600, '2026-06-14')), false);
-});
-
-test('the key cannot be collected twice, after cancelling or without a Bocal notice', () => {
-  for (const change of [{ collected_at: 'noted' }, { cancelled_at: 'noted' }, { notified_at: null }]) {
-    assert.equal(isKeyCollectable({ ...reservation, ...change }, at(600)), false);
-  }
-});
-
-test('an uncollected key becomes a no-show 15 minutes after the start', () => {
-  assert.deepEqual([614, 615].map(minute => isNoShow(reservation, at(minute))), [false, true]);
-  assert.equal(isNoShow(reservation, at(0, '2026-06-16')), true);
-  assert.equal(isNoShow(reservation, at(1439, '2026-06-14')), false);
-});
-
-test('a collected or cancelled booking is never a no-show', () => {
-  for (const change of [{ collected_at: 'noted' }, { cancelled_at: 'noted' }]) {
-    assert.equal(isNoShow({ ...reservation, ...change }, at(700)), false);
-  }
-});
-
-test('a staff correction clears a no-show, but the key still counts as missed', () => {
-  for (const attendance of ['attended', 'excused']) {
-    assert.equal(isNoShow({ ...reservation, attendance }, at(700)), false);
-    assert.equal(isKeyMissed({ ...reservation, attendance }, at(700)), true);
-  }
-});
-
-const cancelledAt = (instant, changes = {}) => ({
-  ...reservation, cancelled_by: 'student', cancelled_at: instant.toISOString(), ...changes
-});
-
-test('a cancellation is late from campus midnight of the interview day', () => {
-  const midnight = campusInstant(DAY, 0);
-  assert.equal(isLateCancellation(cancelledAt(new Date(midnight - 1))), false);
-  assert.equal(isLateCancellation(cancelledAt(midnight)), true);
-});
-
-test('only students cancelling a booking made in advance are late', () => {
-  const instant = campusInstant(DAY, 500);
-  const sameDay = campusInstant(DAY, 0).toISOString();
-  assert.equal(isLateCancellation(reservation), false);
-  assert.equal(isLateCancellation(cancelledAt(instant, { cancelled_by: 'staff' })), false);
-  assert.equal(isLateCancellation(cancelledAt(instant, { created_at: sameDay })), false);
-});
-
-test('a no-show today releases its time from the next quarter-hour', () => {
-  assert.deepEqual(releaseNoShows([reservation], at(614)), { rows: [reservation], open: [] });
-  assert.deepEqual(releaseNoShows([reservation], at(616)), {
-    rows: [{ ...reservation, end: 630 }], open: [{ day: DAY, start: 630, end: 660 }]
-  });
-});
-
-test('a no-show releases nothing in its last minutes, on other days or once corrected', () => {
-  assert.deepEqual(releaseNoShows([reservation], at(646)).open, []);
-  assert.deepEqual(releaseNoShows([reservation], at(616, '2026-06-16')).open, []);
-  assert.deepEqual(releaseNoShows([{ ...reservation, attendance: 'attended' }], at(616)).open, []);
-});
-
-test('a partial replacement splits the released time', () => {
-  const missed = { ...reservation, end: 720 };
-  const replacement = { ...reservation, start: 645, end: 675 };
-  assert.deepEqual(releaseNoShows([missed, replacement], at(620)), {
-    rows: [{ ...missed, end: 630 }, replacement],
-    open: [{ day: DAY, start: 630, end: 645 }, { day: DAY, start: 675, end: 720 }]
-  });
-
-  // Once the replacement is running, the first booking still ends where it began.
-  const running = { ...replacement, collected_at: 'noted' };
-  assert.deepEqual(releaseNoShows([missed, running], at(670)), {
-    rows: [{ ...missed, end: 645 }, running], open: [{ day: DAY, start: 675, end: 720 }]
-  });
 });

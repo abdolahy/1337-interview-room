@@ -1,6 +1,5 @@
 // Entry point: holds the state, loads data and maps data-action buttons to code.
 
-import { isLateCancellation } from '../shared/rules.js';
 import { shiftDay } from '../shared/time.js';
 import { get, isSessionExpired, post } from './api.js';
 import { openBookingDialog, toggleInlineRules } from './booking-dialog.js';
@@ -31,7 +30,6 @@ const state = {
   view: 'calendar',
   week: null, // Monday of the week shown
   bookings: [], // everyone's bookings in that week; only staff get logins
-  reopened: [], // time today that a no-show gave up, if this week is shown
   mine: [],
   records: [],
   filters: { ...NO_FILTERS }
@@ -55,11 +53,8 @@ const actions = {
   'show-this-week': () => changeWeek(weekStart(state.now.day)),
   'shift-week': ({ dataset }) => changeWeek(shiftDay(requestedWeek, Number(dataset.days))),
   'reserve': () => reserve(),
-  'confirm-cancel': ({ dataset }) => confirmCancel(dataset.id),
-  'cancel': ({ dataset }) => {
-    closeDialog();
-    return cancelReservation(dataset.id);
-  },
+  'confirm-cancel': ({ dataset }) => openCancelDialog(dataset.id),
+  'cancel': ({ dataset }) => cancelReservation(dataset.id),
   'export-csv': () => exportCsv(state)
 };
 
@@ -69,11 +64,11 @@ async function loadPage(week) {
   if (!canUsePortal(me)) return page;
   if (IS_STAFF_PORTAL) {
     const records = (await get('staff')).rows;
-    return { ...page, records, bookings: bookingsInWeek(records, page.week, page.now) };
+    return { ...page, records, bookings: bookingsInWeek(records, page.week) };
   }
 
   const [calendar, mine] = await Promise.all([get(`calendar?from=${page.week}`), get('mine')]);
-  return { ...page, bookings: calendar.rows, reopened: calendar.open, mine: mine.rows };
+  return { ...page, bookings: calendar.rows, mine: mine.rows };
 }
 
 const canUsePortal = me => Boolean(me) && (!IS_STAFF_PORTAL || me.role === 'staff');
@@ -144,12 +139,7 @@ function reserve(range) {
     showToast('Bocal approval is required before booking.', { isError: true });
     return;
   }
-  openBookingDialog({
-    today: state.now.day,
-    allowToday: state.reopened.length > 0,
-    range,
-    onSubmit: book
-  });
+  openBookingDialog({ today: state.now.day, range, onSubmit: book });
 }
 
 async function book(booking) {
@@ -164,17 +154,8 @@ async function book(booking) {
   await showSaved('Reservation confirmed.', weekStart(booking.day));
 }
 
-function confirmCancel(id) {
-  const booking = state.mine.find(row => row.id === id);
-  const isLate = isLateCancellation({
-    ...booking,
-    cancelled_at: new Date().toISOString(),
-    cancelled_by: booking.uid
-  });
-  openCancelDialog({ id, isLate });
-}
-
 async function cancelReservation(id) {
+  closeDialog();
   try {
     await post('cancel', { id });
   } catch (error) {

@@ -16,7 +16,7 @@ export async function sendStaffNotice(env, { day, start, end }) {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        content: `Interview room: new reservation for ${day} ${formatMinute(start)}–${formatMinute(end)}. See staff records for handover.`,
+        content: `Interview room: new reservation for ${day} ${formatMinute(start)}–${formatMinute(end)}. See the staff page for details.`,
         allowed_mentions: { parse: [] }
       }),
       signal: AbortSignal.timeout(1200)
