@@ -249,7 +249,7 @@ header {
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: 32px;
+  justify-content: space-between;
   height: var(--header-height);
   padding: 0 24px;
   border-bottom: 1px solid var(--line);
@@ -265,28 +265,6 @@ header {
   margin-right: 8px;
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 20px;
-}
-
-.nav {
-  display: flex;
-  flex: 1;
-  gap: 24px;
-  height: 100%;
-}
-
-.nav button {
-  border-bottom: 2px solid transparent;
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.nav button:hover,
-.nav button.on {
-  color: var(--text);
-}
-
-.nav button.on {
-  border-color: var(--accent-text);
 }
 
 .head-right {
@@ -390,19 +368,56 @@ header {
 
 /* ---------- Layout ---------- */
 
-/* The page fills the window; long content scrolls inside its own card. */
+/* The page fills the window; long content scrolls inside its own panel. */
 .layout {
+  display: flex;
   height: calc(100vh - var(--header-height));
   height: calc(100dvh - var(--header-height));
+}
+
+.nav {
+  display: flex;
+  flex: 0 0 180px;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 10px;
+  border-right: 1px solid var(--line);
+}
+
+.nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.nav button:hover {
+  color: var(--text);
+}
+
+.nav button.on {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.nav .icon {
+  width: 18px;
+  height: 18px;
 }
 
 .main {
   position: relative;
   display: flex;
   flex-direction: column;
-  width: min(100%, 1100px);
+  flex: 1;
+  min-width: 0;
+  max-width: 1420px;
   height: 100%;
-  margin: 0 auto;
   padding: 20px 24px;
   overflow: auto;
 }
@@ -440,7 +455,8 @@ h1 {
 
 /* ---------- Sign-in ---------- */
 
-body.signed-out header {
+body.signed-out header,
+body.signed-out .nav {
   display: none;
 }
 
@@ -449,6 +465,7 @@ body.signed-out .layout {
 }
 
 body.signed-out .main {
+  max-width: none;
   display: grid;
   place-items: center;
   min-height: 100vh;
@@ -1007,14 +1024,9 @@ dialog::backdrop {
 
 /* The page scrolls normally here; only the calendar keeps its own scrolling. */
 @media (max-width: 700px) {
-  /* The pages move to a second row of the header. */
   header {
     position: static;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 0;
-    height: auto;
-    padding: 8px 14px 0;
+    padding: 0 14px;
   }
 
   .profile-menu strong,
@@ -1027,10 +1039,26 @@ dialog::backdrop {
     height: auto;
   }
 
+  /* The menu becomes a row under the header. */
+  .layout {
+    display: block;
+  }
+
   .nav {
-    order: 1;
-    flex: 1 0 100%;
-    height: 44px;
+    flex-direction: row;
+    padding: 6px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .nav button {
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 48px;
+    padding: 6px 0;
+    font-size: 11px;
   }
 
   .main {
@@ -1053,8 +1081,8 @@ dialog::backdrop {
 
   .calendar-scroll {
     flex: none;
-    height: calc(100vh - 330px);
-    height: calc(100dvh - 330px);
+    height: calc(100vh - 345px);
+    height: calc(100dvh - 345px);
     min-height: 300px;
   }
 
