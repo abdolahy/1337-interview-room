@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { backUpDaily } from './lib/backups.mjs';
 import { startDiscordBot } from './lib/discord-bot.mjs';
 import { openDatabase } from './lib/database.mjs';
+import { fillTestSite } from './lib/demo-data.mjs';
 import { createHostedServer } from './lib/hosted-server.mjs';
 import { REVIEWER_EMAIL } from './lib/review-server.mjs';
 
@@ -44,6 +45,8 @@ const discordSettings = Object.fromEntries(
 // The site password does not cover Discord, so there the bot must be limited to one server.
 const hasBot = Boolean(discordSettings.DISCORD_BOT_TOKEN && discordSettings.DISCORD_GUILD_ID);
 const env = { ...(hasBot && discordSettings), DB, DEMO_MODE: '1', INITIAL_STAFF_EMAIL: REVIEWER_EMAIL };
+
+if (process.env.SAMPLE_BOOKINGS === '1') await fillTestSite(env);
 
 const server = createHostedServer(env, { host: SITE_HOST, password: SITE_PASSWORD });
 server.listen(Number(PORT), () => {

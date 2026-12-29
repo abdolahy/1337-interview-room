@@ -35,6 +35,22 @@ const SAMPLES = [
   { uid: VISITOR, daysFromNow: 3, start: 11 * 60, end: 11 * 60 + 30 }
 ];
 
+// The hosted test site gets more, so that staff can try the search, records and export.
+const FIRST_DAY = -21;
+const LAST_DAY = 11;
+const TEST_SITE_LOGINS = [
+  'sample_atlas', 'sample_cedar', 'sample_jasmine', 'sample_olive', 'sample_saffron', 'sample_argan', 'sample_mint'
+];
+const TEST_SITE_PROFILES = TEST_SITE_LOGINS.map(login => ({ uid: `demo:${login}`, login, role: 'student' }));
+/** [start, minutes] of the bookings on one day. The days take turns. */
+const DAY_PLANS = [
+  [[9 * 60 + 30, 45], [11 * 60, 60], [15 * 60, 30]],
+  [[10 * 60, 60], [14 * 60, 45]],
+  [[9 * 60, 30], [13 * 60 + 30, 60], [16 * 60, 45]],
+  [[11 * 60 + 30, 30], [15 * 60 + 15, 60]]
+];
+const CANCEL_EVERY = 6;
+
 /** The moment when campus clocks show this day and minute. */
 export function campusInstant(day, minute) {
   const asUtc = time => Date.parse(`${time.day}T00:00:00Z`) + time.minute * MINUTE_MS;
@@ -52,11 +68,42 @@ export async function seedDemoData(env, date = new Date()) {
   const db = queries(env);
   if (await db.first('SELECT uid FROM profiles WHERE uid = ?', STAFF)) return;
   await addProfiles(db, date);
-  await addSamples(db, SAMPLES, campusNow(date).day);
+  await addSamples(db, SAMPLES, date);
 }
 
-async function addProfiles({ run }, date) {
-  for (const { uid, login, role } of PROFILES) {
+/**
+ * Adds sample bookings to the hosted test site, once. It may already be in use, so a
+ * sample is left out where a tester has a booking.
+ */
+export async function fillTestSite(env, date = new Date()) {
+  if (!isDemo(env)) throw new Error('Sample data is only for demo mode.');
+  const db = queries(env);
+  if (await db.first('SELECT uid FROM profiles WHERE uid = ?', TEST_SITE_PROFILES[0].uid)) return;
+  const testStudent = PROFILES.find(({ uid }) => uid === TEST_STUDENT);
+  await addProfiles(db, date, [testStudent, ...TEST_SITE_PROFILES]);
+  await addSamples(db, planTestSite(campusNow(date).day), date);
+}
+
+/** Two or three bookings on each weekday, by the sample logins and the test student. */
+function planTestSite(today) {
+  const uids = [...TEST_SITE_PROFILES.map(({ uid }) => uid), TEST_STUDENT];
+  const samples = [];
+  let days = 0;
+  for (let daysFromNow = FIRST_DAY; daysFromNow <= LAST_DAY; daysFromNow++) {
+    const weekday = new Date(`${shiftDay(today, daysFromNow)}T00:00:00Z`).getUTCDay();
+    if (weekday === 0 || weekday === 6) continue;
+    for (const [start, minutes] of DAY_PLANS[days++ % DAY_PLANS.length]) {
+      const count = samples.length + 1;
+      samples.push({
+        uid: uids[count % uids.length], daysFromNow, start, end: start + minutes, isCancelled: count % CANCEL_EVERY === 0
+      });
+    }
+  }
+  return samples;
+}
+
+async function addProfiles({ run }, date, profiles = PROFILES) {
+  for (const { uid, login, role } of profiles) {
     await run(
       `INSERT OR IGNORE INTO profiles(uid, login, intra_login, role, approved, created_at)
        VALUES (?, ?, ?, ?, 1, ?)`,
@@ -65,11 +112,13 @@ async function addProfiles({ run }, date) {
   }
 }
 
-/** Each sample was booked two days ahead and, if cancelled, cancelled one day ahead. */
-async function addSamples(db, samples, today) {
+/** Each sample was booked two days ahead and, if cancelled, cancelled one day ahead, but never in the future. */
+async function addSamples(db, samples, date) {
+  const today = campusNow(date).day;
   for (const { uid, daysFromNow, start, end, isCancelled } of samples) {
     const day = shiftDay(today, daysFromNow);
-    const daysBefore = count => campusInstant(shiftDay(day, -count), start).toISOString();
+    const daysBefore = count =>
+      new Date(Math.min(campusInstant(shiftDay(day, -count), start), date)).toISOString();
     const id = `sample-${crypto.randomUUID()}`;
     const problem = await insertBooking(db, { id, uid, day, start, end, createdAt: daysBefore(2) });
     if (!problem && isCancelled) {

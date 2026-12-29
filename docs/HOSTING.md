@@ -20,8 +20,9 @@ The host must provide HTTPS. The server listens on all addresses, on the port in
 | `PORT` | Required. Railway sets it |
 | `SITE_HOST` | Required. The site's public name, without `https://`. On Railway it defaults to the generated domain |
 | `DATA_DIR` | Required. The folder of the permanent disk. On Railway it defaults to the volume |
+| `SAMPLE_BOOKINGS` | Optional. `1` adds made-up bookings, once, for the past three weeks up to the next one and a half |
 
-The site does not start when one of them is missing. Set them at the host, never in the repository. A new site starts without bookings.
+The site does not start when a required one is missing. Set them at the host, never in the repository. Without `SAMPLE_BOOKINGS`, a new site starts empty.
 
 ## Discord bot
 

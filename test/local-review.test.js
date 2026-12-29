@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { deleteDatabase, openDatabase } from '../scripts/lib/database.mjs';
-import { seedDemoData } from '../scripts/lib/demo-data.mjs';
+import { fillTestSite, seedDemoData } from '../scripts/lib/demo-data.mjs';
 import { REVIEWER_EMAIL, createReviewServer } from '../scripts/lib/review-server.mjs';
 import {
   DEMO_ENV, TODAY, TOMORROW, addProfile, addReservation, countRows, createSite
@@ -111,6 +111,33 @@ test('sample bookings never overlap existing bookings', async t => {
     const next = active[index + 1];
     assert.ok(next?.day !== booking.day || next.start >= booking.end, `${booking.id} overlaps`);
   }
+});
+
+test('the hosted test site gets past, upcoming and cancelled samples, none made in the future', async t => {
+  const site = createSite(t, DEMO_ENV);
+  await fillTestSite(site.env);
+  const bookings = findBookings(site);
+  const now = new Date().toISOString();
+  assert.ok(bookings.length > 40);
+  assert.ok(bookings.filter(booking => booking.day > TODAY).length > 10);
+  assert.ok(bookings.filter(booking => booking.cancelled_at).length > 5);
+  assert.ok(bookings.every(booking => booking.created_at <= now && !(booking.cancelled_at > now)));
+  for (const { intra_login: login } of site.sqlite.prepare('SELECT intra_login FROM profiles').all()) {
+    assert.match(login, /^(sample_|teststudent$)/);
+  }
+});
+
+test('the hosted samples are added once, even when testers were there first', async t => {
+  const site = createSite(t, DEMO_ENV);
+  addProfile(site, { uid: 'demo:staff', role: 'staff' });
+  addProfile(site, { uid: 'tester' });
+  addReservation(site, { id: 'tester', uid: 'tester', day: TOMORROW, start: 0, end: 1440 });
+  await fillTestSite(site.env);
+  assert.deepEqual(findBookings(site).filter(row => row.day === TOMORROW).map(row => row.id), ['tester']);
+
+  site.sqlite.exec("DELETE FROM demo_reservations WHERE id LIKE 'sample-%'");
+  await fillTestSite(site.env);
+  assert.equal(findBookings(site).length, 1);
 });
 
 /** Starts the review server on a free port: request(options, body) -> { status, headers, text }. */
