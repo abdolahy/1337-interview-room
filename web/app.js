@@ -14,9 +14,7 @@ import { html } from './html.js';
 import { enableInstall, installApp } from './install.js';
 import { enableProfileMenuDismissal, isProfileMenuOpen, renderNav, renderProfile } from './layout.js';
 import { renderMyBookings } from './my-bookings.js';
-import {
-  exportCsv, NO_FILTERS, openCorrectionDialog, renderRecords, showActivity, updateRecords
-} from './records.js';
+import { exportCsv, NO_FILTERS, renderRecords, updateRecords } from './records.js';
 import { showRules } from './room-rules.js';
 import { demoSignIn, showSignIn, signOut } from './sign-in.js';
 import { syncThemeButtons, toggleTheme } from './theme.js';
@@ -62,9 +60,6 @@ const actions = {
     return updateReservation('cancel', { id: dataset.id }, 'Reservation cancelled.');
   },
   'collect': ({ dataset }) => updateReservation('collect', { id: dataset.id }, 'Key collection recorded.'),
-  'show-activity': ({ dataset }) => showActivity(findRecord(dataset.id)),
-  'open-correction': ({ dataset }) => openCorrectionDialog(findRecord(dataset.id)),
-  'correct-attendance': ({ dataset }) => correctAttendance(dataset.id, dataset.attendance || null),
   'export-csv': () => exportCsv(state)
 };
 
@@ -166,23 +161,14 @@ async function book(booking) {
   await showSaved('Reservation confirmed.', weekStart(booking.day));
 }
 
-const findRecord = id => state.records.find(record => record.id === id);
-
 function confirmCancel(id) {
-  const booking = state.mine.find(row => row.id === id); // always missing for staff
-  const isLate = Boolean(booking) && isLateCancellation({
+  const booking = state.mine.find(row => row.id === id);
+  const isLate = isLateCancellation({
     ...booking,
     cancelled_at: new Date().toISOString(),
     cancelled_by: booking.uid
   });
   openCancelDialog({ id, isLate });
-}
-
-/** `attendance` is 'attended', 'excused', or null to restore the no-show. */
-function correctAttendance(id, attendance) {
-  closeDialog();
-  const message = attendance ? 'Attendance corrected.' : 'No-show restored.';
-  return updateReservation('attendance', { id, attendance }, message);
 }
 
 async function updateReservation(path, body, message) {

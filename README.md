@@ -48,9 +48,9 @@ To get later changes, run `git pull` and start the app again.
 ### As Bocal staff
 
 1. Sign out, then choose **Sign in as staff**.
-2. Search or filter the reservation records.
-3. Choose **Collect key** on today's sample interview to record the handover.
-4. Choose **Activity** to see the history of a reservation, or **Export CSV** to download the records.
+2. The page lists who booked, whether they attended, and when they collected the key. Search or filter it as needed.
+3. Choose **Collect key** on today's sample interview. This records that the student attended.
+4. Choose **Export CSV** to download the records.
 
 ### Install it as an app
 
@@ -76,8 +76,6 @@ To start again with fresh sample data, stop the server and run `npm run reset`.
 | --- | --- |
 | The key is not collected within 15 minutes of the start | The booking is recorded as a **no-show**, and other students can book the rest of the time that day |
 | The student arrives late | Staff can still record the key until the interview ends, which clears the no-show, unless someone else has booked the time |
-| The student came but the key was not recorded | Staff choose **Correct**, then **Student attended** |
-| The student had a good reason | Staff choose **Correct**, then **Excuse absence** |
 | The student cancels on the interview day | Recorded as a **late cancellation** |
 
 Staff see each student's totals in the records. Nobody is blocked from booking.

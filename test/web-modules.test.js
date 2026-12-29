@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { freeRanges } from '../web/availability.js';
 import { html } from '../web/html.js';
-import { attendanceTotals, currentKeyHolder, filterRecords, toCsv } from '../web/records-data.js';
+import { attendanceTotals, filterRecords, toCsv } from '../web/records-data.js';
 
 describe('html templates', () => {
   test('escape inserted text', () => {
@@ -77,8 +77,7 @@ describe('staff records', () => {
 
   test('can be filtered by status', () => {
     assert.deepEqual(idsFor({ status: 'active' }), ['upcoming', 'running']);
-    assert.deepEqual(idsFor({ status: 'collected' }), ['running', 'collected']);
-    assert.deepEqual(idsFor({ status: 'past' }), ['just-ended', 'collected', 'excused', 'attended', 'missed']);
+    assert.deepEqual(idsFor({ status: 'attended' }), ['running', 'collected', 'attended']);
     assert.deepEqual(idsFor({ status: 'cancelled' }), ['late', 'by-staff']);
     assert.deepEqual(idsFor({ status: 'noshow' }), ['just-ended', 'missed']);
   });
@@ -89,12 +88,7 @@ describe('staff records', () => {
   });
 
   test('can be combined with an exact day', () => {
-    assert.deepEqual(idsFor({ day: '2026-06-10', status: 'collected' }), ['collected']);
-  });
-
-  test('name the most recent key holder', () => {
-    assert.equal(currentKeyHolder(rows.toReversed()).id, 'running');
-    assert.ok(!currentKeyHolder([rows[0]]));
+    assert.deepEqual(idsFor({ day: '2026-06-10', status: 'attended' }), ['collected']);
   });
 
   test('count no-shows and late cancellations for each student', () => {
@@ -114,7 +108,7 @@ describe('staff records', () => {
     const lines = toCsv(rows, now).trim().split(/\r?\n/).slice(1);
     const attendance = lines.map(line => line.split(',').at(-1).replaceAll('"', ''));
     assert.deepEqual(attendance, [
-      '', '', 'no-show', '', 'late cancellation', '', 'excused', 'attended', 'no-show'
+      '', 'attended', 'no-show', 'attended', 'late cancellation', '', 'excused', 'attended', 'no-show'
     ]);
   });
 

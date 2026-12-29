@@ -57,7 +57,7 @@ The browser asks the server for data and draws the page. The browser hides actio
 | `POST /api/cancel` | Owner or staff | Cancel a booking |
 | `GET /api/staff` | Staff | All records |
 | `POST /api/collect` | Staff | Record key collection |
-| `POST /api/attendance` | Staff | Correct a no-show, or undo the correction |
+| `POST /api/attendance` | Staff | Correct a no-show, or undo the correction. The staff page does not offer this for now |
 
 Errors are returned as `{ "error": "message" }` with a matching HTTP status.
 

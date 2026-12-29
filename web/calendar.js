@@ -1,13 +1,13 @@
 import { isBookableDay, isCancellable, SLOT_MINUTES } from '../shared/rules.js';
-import { formatMinute, middayUtc, shiftDay } from '../shared/time.js';
+import { middayUtc, shiftDay } from '../shared/time.js';
 import { freeRanges } from './availability.js';
 import { pageIntro } from './components.js';
 import { byId, setContent } from './dom.js';
-import { campusOffset, formatDay, formatRange, formatWeek } from './format.js';
+import { formatClock, formatDay, formatRange, formatWeek } from './format.js';
 import { html } from './html.js';
 
 // Pixels per slot. The styles receive it as --slot-height.
-export const SLOT_HEIGHT = 14;
+export const SLOT_HEIGHT = 15;
 // Shorter blocks have room for one line of text only.
 const TWO_LINE_MINUTES = 45;
 const FIRST_VISIBLE_MINUTE = 8 * 60;
@@ -34,26 +34,20 @@ function calendarPage({ me, now, week, bookings, reopened, mine }) {
       <div class="banner">Your Intra login is awaiting Bocal approval. You can browse the schedule while you wait.</div>`}
     <section class="panel calendar-panel">
       <div class="calendar-head">
+        <button type="button" class="secondary" data-action="reserve">Reserve the room</button>
+        <h2>${formatWeek(week)}</h2>
         <div class="controls">
-          <button type="button" class="navbtn" data-action="shift-week" data-days="-7" aria-label="Previous week">‹</button>
-          <button type="button" class="navbtn" data-action="shift-week" data-days="7" aria-label="Next week">›</button>
-          <button type="button" class="secondary" data-action="show-this-week">Today</button>
+          <button type="button" class="today-button" data-action="show-this-week" ${week === weekStart(now.day) && 'disabled'}>Today</button>
+          <button type="button" class="navbtn" data-action="shift-week" data-days="-7" aria-label="Previous week">${chevron('M9 1 3 7l6 6')}</button>
+          <button type="button" class="navbtn" data-action="shift-week" data-days="7" aria-label="Next week">${chevron('m3 1 6 6-6 6')}</button>
         </div>
-        <div class="cal-title"><h2>${formatWeek(week)}</h2><small>Weekly schedule · Casablanca time</small></div>
-        <button type="button" class="primary" data-action="reserve">Reserve the room</button>
-      </div>
-      <div class="legend">
-        <span><i class="swatch open"></i>Available</span>
-        <span><i class="swatch res"></i>Reserved</span>
-        <span><i class="swatch own"></i>My reservation</span>
-        <span><i class="swatch closed"></i>Unavailable</span>
       </div>
       <div class="calendar-scroll" id="calendar-scroll">
         <div class="calendar-grid" style="--slot-height:${SLOT_HEIGHT}px">
-          <div class="day-head zone">${campusOffset()}</div>
+          <div class="day-head corner"></div>
           ${days.map(day => dayHeading(day, now))}
           <div class="hours">${Array.from({ length: 24 }, (_, hour) => html`
-            <div class="hour">${formatMinute(hour * 60)}</div>`)}
+            <div class="hour">${formatClock(hour * 60)}</div>`)}
           </div>
           ${days.map(day => {
             const booked = onDay(bookings, day);
@@ -62,22 +56,23 @@ function calendarPage({ me, now, week, bookings, reopened, mine }) {
           })}
         </div>
       </div>
-      <div class="hint">Click and drag across green availability to select an interview range. Red means reserved by another student. Time missed by a no-show reopens the same day. Use × to cancel your own future reservation.</div>
+      <div class="hint">Drag over free time to book it. Shaded days cannot be booked. Times are in Casablanca time.</div>
     </section>`;
 }
 
 const dayHeading = (day, now) => html`
-  <div class="day-head ${day === now.day && 'today'}">
-    ${formatDay(day, { weekday: 'short' })} ${formatDay(day, { day: '2-digit', month: '2-digit' })}
+  <div class="day-head" ${day === now.day && html`aria-current="date"`}>
+    ${formatDay(day, { weekday: 'short' })} ${Number(day.slice(5, 7))}/${Number(day.slice(8))}
   </div>`;
 
+const chevron = path => html`
+  <svg viewBox="0 0 12 14" width="10" height="12" aria-hidden="true"><path d="${path}"/></svg>`;
+
 function dayColumn({ day, booked, free, mine, now }) {
-  const tone = day < now.day ? 'past' : free.length > 0 && 'selectable';
   return html`
-    <div class="daycol ${tone} ${day === now.day && 'today'}" data-day="${day}" aria-label="${day}">
+    <div class="daycol ${!isBookableDay(day, now) && 'closed'}" data-day="${day}" aria-label="${day}">
       ${free.map(range => block(range, 'open', 'Available'))}
       ${booked.map(booking => bookingBlock(booking, mine, now))}
-      ${day === now.day && html`<div class="nowline" style="top:${toPixels(now.minute)}px"></div>`}
     </div>`;
 }
 
@@ -90,17 +85,19 @@ function bookingBlock(booking, mine, now) {
 
 const cancelCross = ({ id, day, start, end }) => html`
   <button type="button" class="slot-x" data-action="confirm-cancel" data-id="${id}" title="Cancel reservation"
-    aria-label="Cancel reservation ${day} ${formatMinute(start)} to ${formatMinute(end)}">×</button>`;
+    aria-label="Cancel reservation ${day} ${formatClock(start)} to ${formatClock(end)}">×</button>`;
 
 /** `type` is 'open', 'res' (someone else's) or 'own'. */
 function block({ start, end }, type, label, action) {
+  // Narrow columns: the hour labels already say am or pm, and the tooltip has both.
+  const [from, to] = [start, end].map(minute => formatClock(minute).slice(0, -3));
   const text = end - start < TWO_LINE_MINUTES
-    ? `${formatMinute(start)} ${label}`
-    : html`<span>${formatRange({ start, end })}</span>${label}`;
+    ? `${from} ${label}`
+    : html`<span>${from} - ${to}</span>${label}`;
   return html`
     <div class="cellblock ${type} ${action && 'has-x'}" data-start="${start}" data-end="${end}"
       style="top:${toPixels(start)}px;height:${toPixels(end - start) - 1}px"
-      title="${label} · ${formatMinute(start)} – ${formatMinute(end)}">
-      ${text}${action}
+      title="${label} · ${formatRange({ start, end })}">
+      ${type !== 'open' && text}${action}
     </div>`;
 }

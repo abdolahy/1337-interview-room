@@ -1,7 +1,8 @@
 import { DAY_MINUTES, SLOT_MINUTES } from '../shared/rules.js';
-import { formatMinute, shiftDay } from '../shared/time.js';
+import { shiftDay } from '../shared/time.js';
 import { openDialog } from './dialog.js';
 import { byId } from './dom.js';
+import { formatClock } from './format.js';
 import { html } from './html.js';
 import { rulesList } from './room-rules.js';
 
@@ -65,7 +66,7 @@ const bookingForm = ({ firstDay, day, start, end }) => html`
 function timeOptions(first, last, selected) {
   const count = (last - first) / SLOT_MINUTES + 1;
   return Array.from({ length: count }, (_, i) => first + i * SLOT_MINUTES).map(minute => html`
-    <option value="${minute}" ${minute === selected && 'selected'}>${formatMinute(minute)}</option>`);
+    <option value="${minute}" ${minute === selected && 'selected'}>${formatClock(minute)}</option>`);
 }
 
 /** Moving the start moves the end with it, so the chosen duration stays the same. */

@@ -5,9 +5,10 @@ import { IS_DEMO } from './config.js';
 import { reservationStatus } from './format.js';
 import { html } from './html.js';
 
+/** The heading is for screen readers; each card shows its own title. */
 export const pageIntro = title => html`
   ${IS_DEMO && html`<div class="demo-note">Test mode · No real reservations</div>`}
-  <h1>${title}</h1>`;
+  <h1 class="sr-only">${title}</h1>`;
 
 export const emptyState = (title, hint) => html`
   <div class="empty"><div class="empty-icon" aria-hidden="true">▦</div><strong>${title}</strong>${hint}</div>`;

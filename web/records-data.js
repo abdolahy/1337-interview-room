@@ -1,14 +1,13 @@
 // Staff record queries. No DOM access, so Node can test them.
 
-import { hasEnded, isKeyMissed, isLateCancellation, isNoShow } from '../shared/rules.js';
+import { hasEnded, isLateCancellation, isNoShow } from '../shared/rules.js';
 import { formatMinute } from '../shared/time.js';
 
 const STATUS_FILTERS = {
   all: () => true,
   active: (row, now) => !row.cancelled_at && !hasEnded(row, now),
-  collected: row => Boolean(row.collected_at),
+  attended: hasAttended,
   noshow: isNoShow,
-  past: (row, now) => !row.cancelled_at && hasEnded(row, now),
   cancelled: row => Boolean(row.cancelled_at)
 };
 
@@ -46,7 +45,11 @@ export function toCsv(rows, now) {
 function attendanceOutcome(row, now) {
   if (isNoShow(row, now)) return 'no-show';
   if (isLateCancellation(row)) return 'late cancellation';
-  return isKeyMissed(row, now) ? row.attendance : '';
+  return hasAttended(row) ? 'attended' : row.attendance;
+}
+
+function hasAttended(row) {
+  return Boolean(row.collected_at) || row.attendance === 'attended';
 }
 
 /** Map of student uid to { noShows, lateCancellations }. */
@@ -66,8 +69,3 @@ function csvCell(value) {
   const text = String(value ?? '').replace(/^[=+\-@\t\r]/, "'$&").replaceAll('"', '""');
   return `"${text}"`;
 }
-
-/** The record with the latest key collection, or undefined. */
-export const currentKeyHolder = rows => rows
-  .filter(row => row.collected_at)
-  .sort((a, b) => b.collected_at.localeCompare(a.collected_at))[0];

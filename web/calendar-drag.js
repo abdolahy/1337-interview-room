@@ -1,6 +1,6 @@
 import { SLOT_MINUTES } from '../shared/rules.js';
-import { formatMinute } from '../shared/time.js';
 import { SLOT_HEIGHT } from './calendar.js';
+import { formatRange } from './format.js';
 
 // A finger that moves further than this is scrolling, not choosing a time.
 const TAP_TOLERANCE = 12;
@@ -79,5 +79,5 @@ function drawSelection() {
   const { style } = drag.selection;
   style.top = `${start / SLOT_MINUTES * SLOT_HEIGHT}px`;
   style.height = `${(end - start) / SLOT_MINUTES * SLOT_HEIGHT}px`;
-  drag.selection.textContent = `${formatMinute(start)} – ${formatMinute(end)} · ${end - start} min`;
+  drag.selection.textContent = `${formatRange({ start, end })} · ${end - start} min`;
 }

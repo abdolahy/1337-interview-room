@@ -1,81 +1,88 @@
 /* ---------- Tokens ---------- */
 
+/* Sizes and colours follow the 42 Intra, so the site feels familiar to students. */
 :root {
-  --page: #f0f1f3;
+  --page: #fafafa;
   --surface: #fff;
-  --text: #2c3038;
-  --muted: #636a75;
-  --line: #d9dce1;
-  --line-soft: #eceef0;
-  --hover: #f0f2f4;
-  --input-line: #c3c8d0;
+  --text: #2c2c34;
+  --muted: #666b78;
+  --line: #ddd;
+  --line-soft: #eee;
+  --hover: #f5f5f5;
+  --stripe: #f9f9f9;
+  --input-line: #ccc;
 
-  /* The bright teal is for lines and marks. Text and filled buttons need the darker ones. */
   --accent: #00babc;
-  --accent-text: #007476;
-  --accent-soft: #e3f5f5;
-  --primary: #00797b;
-  --primary-hover: #006062;
+  --accent-hover: #008889;
+  --accent-text: #007e80;
+  --accent-line: #00babcb3;
+  --calendar: #02c4c7;
 
-  --reserved: #c43c4b;
-  --own: #00797b;
-  --available: #2f9e5c17;
-  --available-line: #57b27e;
-  --available-text: #1f6a40;
-  --today: #00babc12;
+  /* Calendar: closed time, and the two kinds of booking. */
+  --closed: #f8f8f8;
+  --own: #c9e9e8;
+  --own-line: #02c4c7;
+  --own-text: #006e70;
+  --reserved: #fbe3e1;
+  --reserved-line: #ed8179;
+  --reserved-text: #a3423a;
+  --selection: #bce8f1;
+  --nav-button: #ebebeb;
+  --nav-button-text: #79797d;
 
-  --good-soft: #e2f3e9;
-  --good-text: #1f6a40;
-  --bad-soft: #fbe7e9;
-  --bad-line: #efc6cb;
-  --bad-text: #a52a3a;
+  --good: #00babc;
+  --good-badge: #39803a;
+  --bad: #ed8179;
+  --bad-badge: #c4505c;
+  --neutral: #8a8d96;
+  --neutral-badge: #5b5b60;
+  --bad-text: #b8404c;
   --notice-soft: #fdf5e0;
-  --notice-line: #ecd9a6;
+  --notice-line: #f5bc39;
   --notice-text: #7c5512;
 
-  /* The header and navigation are charcoal in both themes. */
-  --chrome: #23272f;
-  --chrome-hover: #323843;
-  --chrome-line: #454c58;
-  --chrome-text: #cdd2da;
-  --header-height: 48px;
+  --side: #292d39;
+  --side-text: #8f97aa;
+  --side-width: 80px;
+  --header-height: 60px;
 }
 
 :root[data-theme=dark] {
   color-scheme: dark;
-  --page: #14161a;
-  --surface: #1c1f24;
-  --text: #e4e7eb;
-  --muted: #a0a7b2;
-  --line: #343941;
-  --line-soft: #272b31;
-  --hover: #2a2f36;
-  --input-line: #4a515c;
+  --page: #191b22;
+  --surface: #21242d;
+  --text: #e4e6ec;
+  --muted: #a2a8b6;
+  --line: #3a3f4c;
+  --line-soft: #2d313c;
+  --hover: #2d313c;
+  --stripe: #262a34;
+  --input-line: #4b5160;
 
-  --accent-text: #4fd0d1;
-  --accent-soft: #123a3c;
+  --accent-text: #45d0d2;
+  --closed: #1b1d24;
+  --own: #0f4a4c;
+  --own-text: #b9f1f1;
+  --reserved: #4d2b2c;
+  --reserved-text: #ffc9c4;
+  --selection: #1f5a66;
+  --nav-button: #323743;
+  --nav-button-text: #c3c8d4;
 
-  --reserved: #a93643;
-  --available: #46b8761c;
-  --available-line: #3f8f60;
-  --available-text: #93d6b0;
-  --today: #00babc17;
-
-  --good-soft: #1c3b2a;
-  --good-text: #93d6b0;
-  --bad-soft: #45242a;
-  --bad-line: #6d3a43;
-  --bad-text: #ffb3bd;
+  --bad-text: #ff9fa8;
   --notice-soft: #3b2f1b;
-  --notice-line: #665231;
+  --notice-line: #8a6b28;
   --notice-text: #f0cb8c;
+
+  --side: #14161c;
 }
 
 /* ---------- Base ---------- */
 
 :root {
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
-  font-size: 13px;
+  /* The Intra uses Futura PT. Futura comes with macOS and iOS; other systems use the next match. */
+  font-family: "Futura PT", Jost, Futura, "Century Gothic", Helvetica, Arial, sans-serif;
+  font-size: 14px;
   font-synthesis: none;
   color: var(--text);
   background: var(--page);
@@ -89,17 +96,11 @@ body {
   margin: 0;
 }
 
-h1 {
-  margin: 0 0 10px;
-  font-size: 18px;
-  font-weight: 600;
-  text-align: center;
-}
-
 h2 {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 p {
@@ -119,6 +120,15 @@ a {
 
 .hidden {
   display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 /* ---------- Buttons & forms ---------- */
@@ -150,47 +160,53 @@ button:disabled {
 .primary,
 .secondary,
 .danger {
-  padding: 5px 12px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  font-weight: 600;
+  padding: 5px 10px;
+  border: 1px solid var(--accent-line);
+  border-radius: 1px;
+  font-size: 12px;
+  line-height: 17px;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .primary {
-  background: var(--primary);
+  border-color: var(--accent);
+  background: var(--accent);
   color: #fff;
 }
 
 .primary:hover {
-  background: var(--primary-hover);
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
 }
 
 .secondary {
-  border-color: var(--input-line);
-  background: var(--surface);
+  color: var(--accent-text);
 }
 
-.secondary:hover {
-  background: var(--hover);
+.secondary:hover:enabled,
+a.secondary:hover {
+  background: var(--accent-hover);
+  color: #fff;
 }
 
 .danger {
-  border-color: var(--bad-line);
-  background: var(--bad-soft);
+  border-color: var(--bad);
   color: var(--bad-text);
 }
 
 .danger:hover {
-  border-color: currentColor;
+  background: var(--bad-badge);
+  color: #fff;
 }
 
 input,
 select {
   width: 100%;
-  padding: 6px 8px;
+  height: 34px;
+  padding: 6px 10px;
   border: 1px solid var(--input-line);
-  border-radius: 3px;
+  border-radius: 1px;
   background: var(--surface);
   color: var(--text);
 }
@@ -214,9 +230,7 @@ select:focus {
 }
 
 .field label {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .check {
@@ -231,7 +245,7 @@ select:focus {
   width: 15px;
   height: 15px;
   margin: 0;
-  accent-color: var(--primary);
+  accent-color: var(--accent);
 }
 
 .error {
@@ -250,22 +264,20 @@ header {
   align-items: center;
   justify-content: space-between;
   height: var(--header-height);
-  padding: 0 16px;
-  background: var(--chrome);
-  color: #fff;
+  margin-left: var(--side-width);
+  padding: 0 16px 0 24px;
+  background: var(--surface);
 }
 
-.logo {
-  font-family: monospace;
-  font-size: 22px;
-  font-weight: 900;
-  letter-spacing: -2px;
+.room-name span {
+  margin-left: 10px;
+  color: var(--muted);
 }
 
 .head-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
 }
 
 .theme-toggle,
@@ -275,14 +287,10 @@ header {
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 1px solid var(--input-line);
-  border-radius: 3px;
-  font-size: 15px;
-}
-
-.rules-trigger {
+  border: 1px solid var(--accent-line);
+  border-radius: 1px;
   color: var(--accent-text);
-  font-weight: 700;
+  font-size: 15px;
 }
 
 .theme-toggle:hover,
@@ -290,31 +298,15 @@ header {
   background: var(--hover);
 }
 
-header .theme-toggle,
-header .rules-trigger {
-  border-color: var(--chrome-line);
-  color: var(--chrome-text);
-}
-
-header .theme-toggle:hover,
-header .rules-trigger:hover {
-  background: var(--chrome-hover);
-}
-
-.profile small {
-  display: block;
-  color: var(--chrome-text);
-  font-size: 11px;
-}
-
 .avatar {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
-  background: var(--primary);
-  font-weight: 700;
+  background: var(--side);
+  color: #fff;
+  font-size: 16px;
 }
 
 .profile-menu {
@@ -324,8 +316,9 @@ header .rules-trigger:hover {
 .profile-menu summary {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 14px;
   line-height: 1.2;
+  text-align: right;
   cursor: pointer;
   list-style: none;
 }
@@ -334,8 +327,14 @@ header .rules-trigger:hover {
   display: none;
 }
 
-.profile-chevron {
-  color: var(--chrome-text);
+.profile-menu strong {
+  font-size: 16px;
+}
+
+.profile-menu small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .profile-dropdown {
@@ -343,9 +342,8 @@ header .rules-trigger:hover {
   top: calc(100% + 8px);
   right: 0;
   min-width: 140px;
-  padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--surface);
   box-shadow: 0 2px 8px #0003;
 }
@@ -355,106 +353,104 @@ header .rules-trigger:hover {
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 8px;
-  border-radius: 2px;
-  color: var(--bad-text);
-  font-weight: 600;
+  padding: 10px 12px;
 }
 
 .profile-dropdown button:hover {
-  background: var(--bad-soft);
+  background: var(--hover);
 }
 
 /* ---------- Layout & navigation ---------- */
 
-/* The page fills the window; long content scrolls inside its own panel. */
+/* The page fills the window; long content scrolls inside its own card. */
 .layout {
-  display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
   height: calc(100vh - var(--header-height));
   height: calc(100dvh - var(--header-height));
+  margin-left: var(--side-width);
 }
 
 aside {
-  display: flex;
-  flex-direction: column;
-  padding: 10px 0;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 6;
+  width: var(--side-width);
   overflow: auto;
-  background: var(--chrome);
-  color: var(--chrome-text);
+  background: var(--side);
+  color: var(--side-text);
 }
 
-.nav {
-  display: flex;
-  flex-direction: column;
+.logo {
+  display: grid;
+  place-items: center;
+  height: var(--header-height);
+  color: #fff;
+  font-family: monospace;
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: -2px;
 }
 
 .nav button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 11px;
-  border-left: 3px solid transparent;
-  text-align: left;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 72px;
 }
 
-.nav button:hover {
-  background: var(--chrome-hover);
-}
-
+.nav button:hover,
 .nav button.on {
-  border-color: var(--accent);
-  background: var(--chrome-hover);
   color: #fff;
-  font-weight: 600;
 }
 
 .nav button:focus-visible {
-  outline-offset: -2px;
+  outline-offset: -3px;
 }
 
-.nav-icon {
-  min-width: 16px;
-  font-size: 15px;
-  text-align: center;
+.nav svg {
+  width: 26px;
+  height: 26px;
 }
 
-.side-foot {
-  margin-top: auto;
-  padding: 10px 12px;
-  font-size: 11px;
-  line-height: 1.5;
+svg {
+  fill: none;
+  stroke: currentColor;
 }
 
-/* The side padding centres one column of at most 1100px. */
+.nav span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .main {
+  position: relative;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  padding: 14px max(16px, calc((100% - 1100px) / 2));
+  height: 100%;
+  padding: 20px 24px;
   overflow: auto;
 }
 
 .panel {
-  border: 1px solid var(--line);
-  border-radius: 3px;
   background: var(--surface);
 }
 
 .banner {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   padding: 8px 12px;
   border: 1px solid var(--notice-line);
-  border-radius: 3px;
+  border-radius: 2px;
   background: var(--notice-soft);
   color: var(--notice-text);
   text-align: center;
 }
 
 .demo-note {
-  margin-bottom: 2px;
+  margin: -10px 0 6px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-align: center;
 }
 
@@ -472,8 +468,8 @@ body.signed-out aside {
 }
 
 body.signed-out .layout {
-  display: block;
   height: auto;
+  margin: 0;
 }
 
 body.signed-out .main {
@@ -482,20 +478,27 @@ body.signed-out .main {
   min-height: 100vh;
   min-height: 100dvh;
   padding: 16px;
+  background: var(--side);
 }
 
 .login-square,
 .auth-card {
   position: relative;
   width: min(100%, 300px);
-  padding: 24px;
-  border-top: 3px solid var(--accent);
+  padding: 30px;
+  border-radius: 4px;
   text-align: center;
 }
 
+.login-square h1 {
+  margin: 0 0 16px;
+  font-size: 16px;
+  font-weight: 500;
+}
+
 .login-square .logo {
-  margin-bottom: 8px;
-  font-size: 28px;
+  color: var(--text);
+  font-size: 32px;
 }
 
 .login-square .primary,
@@ -527,7 +530,15 @@ body.signed-out .main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  min-height: 340px;
+  align-items: center;
+  min-height: 380px;
+  padding: 20px 24px 10px;
+  color: var(--calendar);
+}
+
+.calendar-panel > * {
+  width: 100%;
+  max-width: 900px;
 }
 
 /* Equal outer columns keep the week title in the centre. */
@@ -535,118 +546,89 @@ body.signed-out .main {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
-.calendar-head .primary {
-  justify-self: end;
+.calendar-head h2 {
+  font-size: 20px;
+  font-weight: 500;
+  text-transform: none;
 }
 
-.cal-title {
-  text-align: center;
-}
-
-.cal-title small {
-  color: var(--muted);
-  font-size: 11px;
+.calendar-head .secondary {
+  justify-self: start;
 }
 
 .controls {
   display: flex;
-}
-
-.navbtn {
-  width: 30px;
-  border: 1px solid var(--input-line);
-  border-radius: 3px 0 0 3px;
-  background: var(--surface);
-  font-size: 16px;
-}
-
-.navbtn + .navbtn {
-  margin: 0 6px 0 -1px;
-  border-radius: 0 3px 3px 0;
-}
-
-.navbtn:hover {
-  background: var(--hover);
-}
-
-.legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px 16px;
-  padding: 0 10px 8px;
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.legend span {
-  display: flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 5px;
 }
 
-.swatch {
-  width: 10px;
-  height: 10px;
-  border: 1px solid var(--input-line);
+.today-button,
+.navbtn {
+  height: 29px;
+  border-radius: 2px;
 }
 
-.swatch.open {
-  border-color: var(--available-line);
-  background: var(--available);
+.today-button {
+  padding: 0 22px;
+  background: var(--calendar);
+  color: #fff;
 }
 
-.swatch.res {
-  border-color: var(--reserved);
-  background: var(--reserved);
+.today-button:disabled {
+  opacity: .65;
 }
 
-.swatch.own {
-  border-color: var(--own);
-  background: var(--own);
+.today-button:hover:enabled {
+  background: var(--accent-hover);
+}
+
+.navbtn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  background: var(--nav-button);
+  color: var(--nav-button-text);
+  stroke-width: 2.5;
+}
+
+.navbtn:hover {
+  background: var(--line);
 }
 
 .calendar-scroll {
   flex: 1;
   min-height: 0;
+  max-height: 664px;
   overflow: auto;
-  border-block: 1px solid var(--line);
+  border: 1px solid var(--line);
 }
 
 .calendar-grid {
   display: grid;
-  grid-template-columns: 46px repeat(7, minmax(90px, 1fr));
+  grid-template-columns: 84px repeat(7, minmax(96px, 1fr));
 }
 
 .day-head {
   position: sticky;
   top: 0;
   z-index: 3;
-  padding: 6px 0;
+  height: 36px;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
   background: var(--surface);
-  font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 35px;
   text-align: center;
   white-space: nowrap;
 }
 
-.day-head.today {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
-
-.zone {
+.corner {
   left: 0;
   z-index: 4;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 400;
 }
 
 .hours {
@@ -657,28 +639,22 @@ body.signed-out .main {
   background: var(--surface);
 }
 
+/* A line every half hour, in the hour labels as well. */
+.hours,
+.daycol {
+  background-image: repeating-linear-gradient(to bottom, var(--line-soft) 0 1px, transparent 1px calc(var(--slot-height) * 2));
+}
+
 .hour {
   height: calc(var(--slot-height) * 4);
-  padding-top: 2px;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+  padding-top: 5px;
   text-align: center;
 }
 
-.hour:first-child {
-  border-color: transparent;
-}
-
-/* A line every hour, and a fainter one every half hour. */
 .daycol {
   position: relative;
   height: calc(var(--slot-height) * 96);
   border-right: 1px solid var(--line);
-  background-image:
-    repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(var(--slot-height) * 4)),
-    repeating-linear-gradient(to bottom, var(--line-soft) 0 1px, transparent 1px calc(var(--slot-height) * 2));
   touch-action: pan-x pan-y;
 }
 
@@ -687,54 +663,62 @@ body.signed-out .main {
   border-right: 0;
 }
 
-.daycol.today {
-  background-color: var(--today);
-}
-
-.daycol.past {
-  opacity: .7;
+.daycol.closed {
+  background-color: var(--closed);
 }
 
 .cellblock {
   position: absolute;
-  left: 2px;
-  right: 2px;
-  padding: 0 4px;
+  left: 1px;
+  right: 1px;
+  padding: 1px 5px;
   overflow: hidden;
-  border-radius: 2px;
-  color: #fff;
-  font-size: 11px;
-  line-height: 13px;
+  border: 1px solid;
+  border-radius: 3px;
+  font-size: 12px;
+  line-height: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .cellblock span {
   display: block;
-  padding-top: 2px;
-  font-weight: 600;
+  padding: 3px 0 2px;
+  font-size: 11px;
 }
 
+/* Free time looks like the empty grid; only the pointer changes. */
 .cellblock.open {
   left: 0;
   right: 0;
-  border-radius: 0;
-  background: var(--available);
-  color: var(--available-text);
-  cursor: crosshair;
+  border: 0;
+  cursor: pointer;
 }
 
 .cellblock.open:hover {
-  outline: 1px solid var(--available-line);
-  outline-offset: -1px;
+  background: #02c4c70f;
+}
+
+/* Time reopened today stands out from the closed day around it. */
+.closed .cellblock.open {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--calendar);
 }
 
 .cellblock.res {
+  border-color: var(--reserved-line);
   background: var(--reserved);
+  color: var(--reserved-text);
 }
 
 .cellblock.own {
+  border-color: var(--own-line);
   background: var(--own);
+  color: var(--own-text);
+}
+
+.closed .cellblock:not(.open) {
+  opacity: .75;
 }
 
 .cellblock.has-x {
@@ -747,66 +731,116 @@ body.signed-out .main {
   right: 0;
   width: 18px;
   height: min(100%, 18px);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
   line-height: 1;
 }
 
 .slot-x:hover,
 .slot-x:focus-visible {
   outline: 0;
-  background: #fff;
+  background: var(--own-text);
   color: var(--own);
 }
 
 .selection {
   position: absolute;
-  left: 2px;
-  right: 2px;
+  left: 1px;
+  right: 1px;
   z-index: 1;
-  padding: 0 4px;
+  padding: 0 5px;
   overflow: hidden;
-  border-radius: 2px;
-  background: var(--primary);
-  color: #fff;
+  border: 1px solid var(--own-line);
+  border-radius: 3px;
+  background: var(--selection);
+  color: var(--own-text);
   font-size: 11px;
-  font-weight: 600;
   line-height: 14px;
   white-space: nowrap;
   pointer-events: none;
 }
 
-.nowline {
-  position: absolute;
-  left: 0;
-  right: 0;
-  z-index: 1;
-  height: 2px;
-  background: var(--accent);
-  pointer-events: none;
-}
-
 .hint {
-  padding: 6px 12px;
+  padding-top: 8px;
   color: var(--muted);
-  font-size: 11px;
-  line-height: 1.4;
+  font-size: 12px;
   text-align: center;
 }
 
 /* ---------- Bookings & records ---------- */
 
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 24px;
+  align-items: start;
+  min-height: 0;
+}
+
 .records-panel {
   display: flex;
   flex-direction: column;
+  max-height: 100%;
   min-height: 130px;
-  padding: 12px;
+  padding: 24px 28px;
 }
 
-/* When space runs out, the history shrinks before the upcoming bookings do. */
-.records-panel + .records-panel {
-  flex-shrink: 100;
-  margin-top: 12px;
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+/* Agenda rows take the colour of their status. */
+.agenda-row {
+  --tone: var(--good);
+  display: flex;
+  margin-bottom: 6px;
+  border: 1px solid var(--tone);
+  border-radius: 2px;
+}
+
+.agenda-row.bad {
+  --tone: var(--bad);
+}
+
+.agenda-row.past {
+  --tone: var(--neutral);
+}
+
+.agenda-date {
+  flex: 0 0 78px;
+  align-content: center;
+  padding: 8px 2px;
+  background: var(--tone);
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
+
+.agenda-date b {
+  display: block;
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 28px;
+}
+
+.agenda-details {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 14px;
+}
+
+.agenda-details small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.agenda-row .action-row {
+  justify-content: flex-end;
+  padding-right: 12px;
 }
 
 .record-list,
@@ -816,7 +850,7 @@ body.signed-out .main {
 }
 
 .record-list {
-  margin-top: 6px;
+  margin-top: 14px;
 }
 
 .record {
@@ -845,22 +879,21 @@ body.signed-out .main {
 }
 
 .status {
-  padding: 2px 7px;
-  border-radius: 2px;
-  background: var(--hover);
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: var(--neutral-badge);
+  color: #fff;
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
 }
 
 .status.good {
-  background: var(--good-soft);
-  color: var(--good-text);
+  background: var(--good-badge);
 }
 
 .status.bad {
-  background: var(--bad-soft);
-  color: var(--bad-text);
+  background: var(--bad-badge);
 }
 
 .action-row {
@@ -871,8 +904,8 @@ body.signed-out .main {
 }
 
 .action-row button {
-  padding: 3px 8px;
-  font-size: 12px;
+  padding: 2px 8px;
+  font-size: 11px;
 }
 
 .empty {
@@ -892,19 +925,6 @@ body.signed-out .main {
   font-size: 20px;
 }
 
-.key-summary {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 2px 6px;
-  margin-bottom: 10px;
-  color: var(--muted);
-}
-
-.key-summary strong {
-  color: var(--text);
-}
-
 .filter-row {
   display: flex;
   flex-wrap: wrap;
@@ -919,30 +939,27 @@ body.signed-out .main {
 
 .records-table {
   width: 100%;
-  min-width: 620px;
+  min-width: 660px;
   border-spacing: 0;
 }
 
 .records-table th {
   position: sticky;
   top: 0;
-  padding: 6px 8px;
+  padding: 8px;
   border-bottom: 1px solid var(--line);
   background: var(--surface);
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
 }
 
 .records-table td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--line-soft);
+  padding: 7px 8px;
   white-space: nowrap;
 }
 
-.records-table .action-row {
-  flex-wrap: nowrap;
+.records-table tbody tr:nth-child(odd) {
+  background: var(--stripe);
 }
 
 .records-table small {
@@ -958,10 +975,9 @@ dialog {
   width: min(94vw, 380px);
   padding: 0;
   border: 0;
-  border-top: 3px solid var(--accent);
-  border-radius: 3px;
+  border-radius: 4px;
   background: var(--surface);
-  box-shadow: 0 6px 24px #0004;
+  box-shadow: 0 5px 15px #00000080;
   color: var(--text);
 }
 
@@ -1068,7 +1084,7 @@ dialog::backdrop {
   padding: 10px 14px;
   border-left: 3px solid var(--accent);
   border-radius: 3px;
-  background: var(--chrome);
+  background: var(--side);
   box-shadow: 0 2px 8px #0003;
   color: #fff;
 }
@@ -1082,43 +1098,68 @@ dialog::backdrop {
 
 /* The page scrolls normally here; only the calendar keeps its own scrolling. */
 @media (max-width: 700px) {
+  :root {
+    --side-width: 0px;
+    --header-height: 52px;
+  }
+
   header {
     padding: 0 12px;
   }
 
-  .profile-menu summary div:not(.avatar),
-  .side-foot {
+  .room-name span,
+  .profile-menu summary span:not(.avatar),
+  aside .logo {
     display: none;
   }
 
-  .layout {
-    display: block;
+  .avatar {
+    width: 36px;
+    height: 36px;
+  }
+
+  .layout,
+  .main {
     height: auto;
   }
 
   aside {
-    padding: 0;
+    position: static;
+    width: auto;
   }
 
   .nav {
-    flex-direction: row;
+    display: flex;
   }
 
   .nav button {
     flex: 1;
-    flex-direction: column;
     gap: 2px;
-    padding: 6px 4px;
-    border-bottom: 3px solid transparent;
-    border-left: 0;
-    font-size: 11px;
-    text-align: center;
+    height: 54px;
+    padding: 6px 2px;
+    font-size: 12px;
+  }
+
+  .nav svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .nav span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
   }
 
   .main {
     display: block;
-    padding: 12px;
+    padding: 16px 10px;
     overflow: visible;
+  }
+
+  .calendar-panel {
+    padding: 14px 10px 10px;
   }
 
   .calendar-head {
@@ -1126,33 +1167,55 @@ dialog::backdrop {
     justify-content: space-between;
   }
 
-  .cal-title {
+  .calendar-head h2 {
     grid-column: 1 / -1;
     grid-row: 1;
+    font-size: 17px;
+    text-align: center;
   }
 
   .calendar-scroll {
     flex: none;
-    height: calc(100vh - 375px);
-    height: calc(100dvh - 375px);
+    height: calc(100vh - 320px);
+    height: calc(100dvh - 320px);
     min-height: 300px;
+  }
+
+  .calendar-grid {
+    grid-template-columns: 68px repeat(7, minmax(96px, 1fr));
+  }
+
+  .columns {
+    gap: 12px;
   }
 
   .records-panel {
     min-height: 0;
+    padding: 16px 12px;
   }
 
   .record-list {
     overflow: visible;
   }
 
+  .agenda-row {
+    flex-wrap: wrap;
+  }
+
+  .agenda-row .action-row {
+    width: 100%;
+    padding: 8px;
+    border-top: 1px solid var(--line-soft);
+  }
+
   /* Touch targets. Inputs use 16px text because smaller text makes iPhones zoom in. */
   .primary,
   .secondary,
   .danger,
+  .today-button,
   .action-row button {
     min-height: 36px;
-    padding: 9px 12px;
+    padding: 8px 12px;
   }
 
   .theme-toggle,
@@ -1163,12 +1226,8 @@ dialog::backdrop {
     height: 36px;
   }
 
-  .profile-menu summary {
-    min-height: 36px;
-  }
-
   .profile-dropdown button {
-    min-height: 36px;
+    min-height: 40px;
   }
 
   .check label {
@@ -1177,7 +1236,7 @@ dialog::backdrop {
 
   input:not([type=checkbox]),
   select {
-    min-height: 36px;
+    height: 38px;
     font-size: 16px;
   }
 

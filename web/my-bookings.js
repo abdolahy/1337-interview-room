@@ -1,7 +1,7 @@
 import { hasEnded, isNoShow, NO_SHOW_GRACE_MINUTES } from '../shared/rules.js';
 import { cancelButton, emptyState, pageIntro, statusBadge } from './components.js';
 import { setContent } from './dom.js';
-import { formatDay, formatRange, formatTimestamp } from './format.js';
+import { formatDay, formatRange, formatTimestamp, reservationStatus } from './format.js';
 import { html } from './html.js';
 
 const byTime = (a, b) => a.day.localeCompare(b.day) || a.start - b.start;
@@ -15,6 +15,7 @@ export function renderMyBookings(main, { mine, now }) {
 
   setContent(main, html`
     ${pageIntro('My bookings')}
+    <div class="columns">
     <section class="panel records-panel">
       <h2>Upcoming bookings</h2>
       ${upcoming.length
@@ -26,19 +27,26 @@ export function renderMyBookings(main, { mine, now }) {
       ${history.length
         ? cards(history)
         : emptyState('No previous bookings', 'Completed and cancelled bookings will appear here.')}
-    </section>`);
+    </section>
+    </div>`);
 }
 
+// An agenda row as on the Intra: a solid date block, then the details.
 function bookingCard(booking, now) {
-  const day = formatDay(booking.day, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+  const { tone } = reservationStatus(booking, now);
   return html`
-    <div class="record">
-      <div>
-        <strong>${day} · ${formatRange(booking)}</strong>
-        <small>${booking.end - booking.start} min · Booked ${formatTimestamp(booking.created_at)}</small>
-        <small>Key collection: ${formatTimestamp(booking.collected_at)}</small>
+    <div class="agenda-row ${tone || (hasEnded(booking, now) && 'past')}">
+      <div class="agenda-date">
+        <b>${formatDay(booking.day, { day: 'numeric' })}</b>
+        ${formatDay(booking.day, { month: 'long' })}
+      </div>
+      <div class="agenda-details">
+        <strong>${formatRange(booking)}</strong>
+        <small>${formatDay(booking.day, { weekday: 'long' })} · ${booking.end - booking.start} min</small>
+        <small>Booked ${formatTimestamp(booking.created_at)}</small>
+        ${booking.collected_at && html`<small>Key collected ${formatTimestamp(booking.collected_at)}</small>`}
         ${isNoShow(booking, now) && html`
-          <small>The key was not collected within ${NO_SHOW_GRACE_MINUTES} minutes of the start. If you came, ask Bocal to correct this.</small>`}
+          <small>The key was not collected within ${NO_SHOW_GRACE_MINUTES} minutes of the start.</small>`}
       </div>
       <div class="action-row">${statusBadge(booking, now)}${cancelButton(booking, now)}</div>
     </div>`;
