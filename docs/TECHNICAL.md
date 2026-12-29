@@ -93,7 +93,7 @@ The tests run the real server code against a temporary in-memory database. They 
 
 ## Before a real deployment
 
-1. Get Bocal's approval and answers to the questions in the [README](../README.md#questions-for-bocal).
+1. Get Bocal's approval.
 2. Register a 42 Intra application and set the variables in `.env.example`, with `DEMO_MODE` unset.
 3. Check the sign-in callback, and the staff and campus checks, with real test accounts.
 4. Apply the migrations in `drizzle/` to the production database.

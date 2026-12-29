@@ -69,16 +69,6 @@ To start again with fresh sample data, stop the server and run `npm run reset`.
 - Bocal's notice is recorded automatically with each booking.
 - A booking can be cancelled until it starts.
 
-## Questions for Bocal
-
-These need a decision before any real use:
-
-- **Approval and hosting:** may the service run for the campus, and where?
-- **Attendance:** the app does not record who came, collected the key or returned it. Should it?
-- **Booking limits:** there is no maximum length or number of bookings per student. Is one needed?
-- **Data retention:** how long should reservation records be kept?
-- **Discord:** may students book from Discord? Their Intra login cannot be verified there, so staff would check it at key collection.
-
 ## Documentation
 
 - [Technical guide](docs/TECHNICAL.md): technologies, structure, data, security, tests and deployment
