@@ -6,9 +6,9 @@ import { cancelBooking, queries } from '../bookings.js';
 import { fromHex } from '../bytes.js';
 import { fail, json, readText } from '../http.js';
 import { isRateLimited } from '../rate-limit.js';
+import { connect, connectInstructions, findOwner } from './accounts.js';
 import { isAllowedPlace, isDiscordId, isEndpointEnabled, MAX_PER_MINUTE } from './config.js';
-import { ownerUid } from './privacy.js';
-import { REQUEST_EXAMPLE } from './request-parser.js';
+import { CONNECTED_EXAMPLE, REQUEST_EXAMPLE } from './request-parser.js';
 import { reserveFromText } from './reserve.js';
 
 // Discord's numeric interaction, response and component types.
@@ -88,12 +88,18 @@ async function route(env, interaction) {
   if (isRateLimited(`discord:${discordId}`, MAX_PER_MINUTE)) return reply('Too many requests. Wait a minute and try again.');
 
   const name = interaction.data?.name;
-  if (interaction.type === COMMAND && name === 'reserve') return showForm();
+  if (interaction.type === COMMAND && name === 'room-connect') {
+    return reply(await connect(env, discordId, interaction.data.options?.[0]?.value));
+  }
+
+  const owner = await findOwner(env, discordId);
+  if (!owner) return reply(connectInstructions(env));
+  if (interaction.type === COMMAND && name === 'reserve') return showForm(owner);
 
   const context = {
     env, interaction, discordId,
     ...queries(env),
-    uid: await ownerUid(env, discordId),
+    uid: owner.uid,
     now: campusNow(),
     timestamp: new Date().toISOString()
   };
@@ -102,7 +108,8 @@ async function route(env, interaction) {
   return reply('Unknown reservation command.');
 }
 
-function showForm() {
+/** A connected student does not type a login. */
+function showForm({ login }) {
   return {
     type: RESPOND_MODAL,
     data: {
@@ -113,11 +120,11 @@ function showForm() {
         components: [{
           type: TEXT_INPUT,
           custom_id: 'request',
-          label: 'Login / time range / duration / date',
+          label: login ? 'Time range / duration / date' : 'Login / time range / duration / date',
           style: PARAGRAPH_STYLE,
           required: true,
           max_length: MAX_REQUEST_LENGTH,
-          placeholder: REQUEST_EXAMPLE
+          placeholder: login ? CONNECTED_EXAMPLE : REQUEST_EXAMPLE
         }]
       }]
     }
@@ -129,7 +136,7 @@ async function reserve({ env, interaction, discordId }) {
     ?.flatMap(row => row.components || [])
     .find(field => field.custom_id === 'request')?.value;
   if (typeof text !== 'string' || text.length > MAX_REQUEST_LENGTH) {
-    return reply('Please submit the required four-line reservation format.');
+    return reply('Please submit the required reservation format.');
   }
   return reply(await reserveFromText(env, { discordId, requestId: interaction.id, text }));
 }
@@ -142,7 +149,7 @@ async function cancelLast({ uid, first, run, now, timestamp }) {
      ORDER BY created_at DESC LIMIT 1`,
     uid, now.day, now.day, now.minute
   );
-  if (!last) return reply('You have no upcoming reservation from Discord.');
+  if (!last) return reply('You have no upcoming reservation.');
   const cancelled = await cancelBooking(run, { id: last.id, cancelledBy: uid, cancelledAt: timestamp });
   return reply(cancelled
     ? `Cancelled your reservation on ${last.day}, ${formatMinute(last.start)}–${formatMinute(last.end)}.`

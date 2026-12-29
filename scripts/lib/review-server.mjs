@@ -9,8 +9,9 @@ export const REVIEWER_EMAIL = 'reviewer@example.invalid';
 const MAX_BODY_BYTES = 1024 * 1024;
 
 export function createReviewServer(settings) {
-  // respond() replaces the platform headers itself, so they can be trusted here.
-  const env = { ...settings, TRUST_PLATFORM_SIGN_IN: '1' };
+  // respond() replaces the platform headers itself, so the demo can trust them. With 42
+  // sign-in they stay untrusted, because the reviewer is not a real account.
+  const env = { ...settings, TRUST_PLATFORM_SIGN_IN: settings.DEMO_MODE };
   return http.createServer(async (incoming, outgoing) => {
     try {
       await respond(env, incoming, outgoing);

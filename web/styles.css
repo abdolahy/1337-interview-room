@@ -584,6 +584,13 @@ body.signed-out .main {
   max-width: 900px;
 }
 
+.connect-code {
+  margin-right: 8px;
+  font: 600 18px ui-monospace, monospace;
+  letter-spacing: 2px;
+  user-select: all;
+}
+
 .example {
   padding: 8px 10px;
   border: 1px solid var(--line);

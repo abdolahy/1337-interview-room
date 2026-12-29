@@ -7,7 +7,7 @@ import { openCancelDialog } from './cancel-dialog.js';
 import { enableCalendarDrag, isDragging } from './calendar-drag.js';
 import { renderCalendar, scrollToBooking, updateCalendar, weekStart } from './calendar.js';
 import { IS_STAFF_PORTAL } from './config.js';
-import { showDiscord } from './discord-dialog.js';
+import { getDiscordCode, showDiscord } from './discord-dialog.js';
 import { closeDialog, isDialogOpen, showToast } from './dialog.js';
 import { byId } from './dom.js';
 import { html } from './html.js';
@@ -48,6 +48,7 @@ const actions = {
   'show-rules': showRules,
   'show-useful-links': showUsefulLinks,
   'show-discord': showDiscord,
+  'get-discord-code': getDiscordCode,
   'install-app': installApp,
   'toggle-inline-rules': toggleInlineRules,
   'close-dialog': closeDialog,

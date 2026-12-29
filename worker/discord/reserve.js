@@ -1,9 +1,10 @@
 import { REMINDER_MINUTES } from '../../shared/rules.js';
 import { campusNow, formatMinute } from '../../shared/time.js';
 import { insertBooking, LIMIT_MESSAGE, queries } from '../bookings.js';
+import { connectInstructions, findOwner } from './accounts.js';
 import { sendDirectMessage } from './client.js';
 import { isDiscordId } from './config.js';
-import { encryptRecipient, ownerUid } from './privacy.js';
+import { encryptRecipient } from './privacy.js';
 import { parseRequest } from './request-parser.js';
 import { sendStaffNotice } from './staff-notice.js';
 
@@ -18,13 +19,15 @@ const MAX_WAIT_MS = 1500;
  */
 export async function reserveFromText(env, { discordId, requestId, text, isDirectMessage = false }) {
   const { first, run } = queries(env);
-  const request = parseRequest(text, campusNow());
+  const owner = await findOwner(env, discordId);
+  if (!owner) return connectInstructions(env);
+  const request = parseRequest(text, campusNow(), owner.login);
   if (request.error) return request.error;
   if (!isDiscordId(requestId)) return 'Invalid request.';
 
-  const uid = await ownerUid(env, discordId);
+  const { uid } = owner;
   const createdAt = new Date().toISOString();
-  const login = await linkLogin({ first, run }, { uid, login: request.login, createdAt });
+  const login = owner.login ?? await linkLogin({ first, run }, { uid, login: request.login, createdAt });
   if (login !== request.login) {
     return `Your Discord account has a reservation under the login "${login}", so it can only book as "${login}". `
       + 'If that login is wrong, cancel its reservation with /room-cancel, then book again with the right one.';
@@ -61,7 +64,7 @@ export async function reserveFromText(env, { discordId, requestId, text, isDirec
 }
 
 /**
- * Links a Discord account to an Intra login and returns the login it is linked to.
+ * Demo mode only: links a Discord account to the login it typed and returns the login it is linked to.
  * The link can change only while the account has no reservation, apart from cancelled
  * ones, so that nobody books under several names.
  */

@@ -1,53 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { INTRA_ENV, STAFF, STUDENT, signIn } from './intra42-helpers.js';
 import {
-  addProfile, ORIGIN, OWNER, OWNER_EMAIL, TODAY, TOMORROW,
-  cookiePair, createSite, platformHeaders, setCampusTime
+  addProfile, OWNER, TODAY, TOMORROW, cookiePair, createSite, platformHeaders, setCampusTime
 } from './helpers.js';
 
-const INTRA_ENV = {
-  INTRA42_CLIENT_ID: 'mock_client',
-  INTRA42_CLIENT_SECRET: 'mock_secret',
-  INTRA42_REDIRECT_URI: `${ORIGIN}/auth/42/callback`,
-  INITIAL_STAFF_EMAIL: OWNER_EMAIL
-};
-const CAMPUS = [{ name: '1337 Benguerir', country: 'Morocco' }];
 const PARIS = [{ name: 'Paris', country: 'France' }];
-const STUDENT = {
-  id: 42, login: 'samplelogin', email: 'student@example.invalid', kind: 'student', 'staff?': false, campus: CAMPUS
-};
-const STAFF = {
-  id: 44, login: 'bocalstaff', email: 'staff@example.invalid', kind: 'admin',
-  'staff?': true, 'active?': true, campus: CAMPUS
-};
 const BOOKING = { day: TOMORROW, start: 600, end: 645, agree: true };
 const OWNER_IN_STAFF_PORTAL = { ...OWNER, 'x-room-portal': 'staff' };
-
-/** Answers the two requests that the sign-in makes to 42 Intra. */
-function mockIntra(t, user) {
-  t.mock.method(globalThis, 'fetch', async (url, options) => {
-    if (url === 'https://api.intra.42.fr/oauth/token') {
-      assert.equal(options.body.get('client_secret'), 'mock_secret');
-      return Response.json({ access_token: 'mock_access' });
-    }
-    assert.equal(url, 'https://api.intra.42.fr/v2/me');
-    assert.equal(options.headers.authorization, 'Bearer mock_access');
-    return Response.json(user);
-  });
-}
-
-/** Goes through the whole sign-in: { location, headers } with the session, if any. */
-async function signIn(t, site, user, portal = 'student') {
-  mockIntra(t, user);
-  const start = await site.get(`/auth/42/start?role=${portal}`);
-  const state = new URL(start.headers.get('location')).searchParams.get('state');
-  const cookie = start.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
-  const done = await site.get(`/auth/42/callback?code=mock&state=${state}`, { cookie });
-  return {
-    location: done.headers.get('location'),
-    headers: { cookie: cookiePair(done, '__Host-reservation42'), 'x-room-portal': portal }
-  };
-}
 
 test('sign-in redirects to 42 Intra with a random state and the public scope', async t => {
   const site = createSite(t, INTRA_ENV);
@@ -127,6 +87,48 @@ test('people from other campuses and inactive accounts are rejected', async t =>
   ];
   for (const [user, portal] of attempts) {
     assert.equal((await signIn(t, site, user, portal)).location, '/?auth_error=campus_required');
+  }
+});
+
+test('only the campus that Intra marks as their own counts', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const campus = [{ id: 1, name: 'Paris', country: 'France' }, { id: 2, name: 'Benguerir', country: 'Morocco' }];
+  const from = id => ({ ...STUDENT, campus, campus_users: campus.map(c => ({ campus_id: c.id, is_primary: c.id === id })) });
+  assert.equal((await signIn(t, site, from(1))).location, '/?auth_error=campus_required');
+  assert.equal((await signIn(t, site, from(2))).location, '/');
+});
+
+test('sign-in can be limited to some 1337 campuses', async t => {
+  const site = createSite(t, { ...INTRA_ENV, INTRA42_CAMPUSES: 'Tétouan, khouribga' });
+  const from = name => ({ ...STUDENT, campus: [{ name, country: 'Morocco' }] });
+  assert.equal((await signIn(t, site, from('Tetouan'))).location, '/');
+  assert.equal((await signIn(t, site, from('Benguerir'))).location, '/?auth_error=campus_required');
+});
+
+test('a sign-in link works once and only in the browser that started it', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const start = await site.get('/auth/42/start');
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const otherBrowser = { cookie: `__Host-reservation-state=${'b'.repeat(64)}` };
+  const response = await site.get(`/auth/42/callback?code=mock&state=${state}`, otherBrowser);
+  assert.equal(response.headers.get('location'), '/?auth_error=invalid_state');
+
+  const done = await signIn(t, site, STUDENT);
+  assert.equal(done.stateCookie, '__Host-reservation-state=');
+});
+
+test('a former staff member loses staff access at the next sign-in', async t => {
+  const site = createSite(t, INTRA_ENV);
+  const before = await signIn(t, site, STAFF, 'staff');
+  await signIn(t, site, { ...STAFF, 'staff?': false, kind: 'student' });
+  assert.equal((await site.get('/api/staff', before.headers)).status, 401);
+});
+
+test('only the exact staff flag gives staff access', async t => {
+  const site = createSite(t, INTRA_ENV);
+  for (const flag of ['true', 1, {}, null]) {
+    const { location } = await signIn(t, site, { ...STUDENT, 'staff?': flag }, 'staff');
+    assert.equal(location, '/?auth_error=staff_required');
   }
 });
 

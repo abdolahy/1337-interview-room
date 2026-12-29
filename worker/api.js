@@ -3,6 +3,8 @@ import { campusNow, isValidDay, shiftDay } from '../shared/time.js';
 import { identify } from './auth/identity.js';
 import { cancelBooking, insertBooking, LIMIT_MESSAGE, queries } from './bookings.js';
 import { isIntraConfigured } from './config.js';
+import { CODE_MINUTES, createCode } from './discord/accounts.js';
+import { hasDataKey } from './discord/config.js';
 import { sendStaffNotice } from './discord/staff-notice.js';
 import { fail, isSameOrigin, json, readJsonObject, tooManyRequests } from './http.js';
 import { isRateLimited } from './rate-limit.js';
@@ -20,7 +22,8 @@ const ROUTES = {
   'GET /api/mine': { access: 'member', handler: getOwnBookings },
   'GET /api/staff': { access: 'staff', handler: getRecords },
   'POST /api/book': { access: 'approved', handler: book },
-  'POST /api/cancel': { access: 'approved', handler: cancel }
+  'POST /api/cancel': { access: 'approved', handler: cancel },
+  'POST /api/discord-code': { access: 'approved', handler: getDiscordCode }
 };
 
 export async function handleApi(req, env, url) {
@@ -100,7 +103,7 @@ async function getRecords({ all }) {
   const rows = await all(
     `SELECT r.id, r.day, r.start, r.end, r.created_at, r.cancelled_at,
        COALESCE(p.intra_login, p.login) || CASE
-         WHEN p.uid LIKE 'discord:%' OR p.uid LIKE 'demo:discord:%' THEN ' (Discord, unverified)'
+         WHEN p.uid LIKE 'demo:discord:%' THEN ' (Discord, unverified)'
          ELSE '' END AS login
      FROM reservations r
      JOIN profiles p ON p.uid = r.uid
@@ -126,6 +129,13 @@ async function book({ env, body, me, uid, provider, first, run, now, timestamp }
   if (problem) return fail('This range is no longer available. Please select another time.', 409);
   await sendStaffNotice(env, { day, start, end });
   return json({ ok: true, id });
+}
+
+/** Only for a student signed in with 42: the code lets a Discord account book as them. */
+async function getDiscordCode({ env, me, uid, provider }) {
+  if (provider !== '42' || me.role !== 'student') return fail('Sign in with 42 Intra as a student first.', 403);
+  if (!hasDataKey(env)) return fail('Discord booking is not available.', 404);
+  return json({ code: await createCode(env, uid), minutes: CODE_MINUTES });
 }
 
 async function cancel({ body, uid, isStaff, first, run, now, timestamp }) {

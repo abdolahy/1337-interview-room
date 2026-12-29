@@ -12,7 +12,13 @@ const everywhere = {
 };
 const commands = [
   { ...everywhere, name: 'reserve', description: 'Reserve the interview room' },
-  { ...everywhere, name: 'room-cancel', description: 'Cancel your last upcoming reservation' }
+  { ...everywhere, name: 'room-cancel', description: 'Cancel your last upcoming reservation' },
+  {
+    ...everywhere,
+    name: 'room-connect',
+    description: 'Connect your 42 account with a code from the site',
+    options: [{ type: 3, name: 'code', description: 'The code shown on the site', required: true, max_length: 20 }]
+  }
 ];
 
 async function callDiscord(path, options = {}) {

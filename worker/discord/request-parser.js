@@ -7,7 +7,9 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
 const GREETING = /^(?:(?:hello|hi)(?:\s+<@[!&]?\d+>)?|<@[!&]?\d+>)$/i;
 
 const EXAMPLE_LOGIN = 'yourlogin';
-export const REQUEST_EXAMPLE = `${EXAMPLE_LOGIN}\n4:00pm -> 5:00pm\n1hr\n30 dec 2026`;
+/** For a student whose 42 account is connected. */
+export const CONNECTED_EXAMPLE = '4:00pm -> 5:00pm\n1hr\n30 dec 2026';
+export const REQUEST_EXAMPLE = `${EXAMPLE_LOGIN}\n${CONNECTED_EXAMPLE}`;
 
 /** '4:00pm', '4pm' or '16:00' -> minutes since midnight, or null. */
 function parseTime(text) {
@@ -49,10 +51,19 @@ function parseDuration(text) {
   return match && Number(match[1] || 0) * 60 + Number(match[2] || 0);
 }
 
-/** Reads the four-line request: { login, day, start, end } or { error }. */
-export function parseRequest(text, now) {
+/**
+ * Reads the four-line request: { login, day, start, end } or { error }. A student with
+ * a `connectedLogin` can leave out the login line, and cannot book under another login.
+ */
+export function parseRequest(text, now, connectedLogin = null) {
   const lines = text.trim().split(/\r?\n/).map(line => line.trim()).filter(Boolean);
   if (GREETING.test(lines[0] || '')) lines.shift();
+  if (connectedLogin) {
+    if (lines.length === 3) lines.unshift(connectedLogin);
+    if (lines.length !== 4) return { error: `Use three lines: time range, duration, date. Example:\n${CONNECTED_EXAMPLE}` };
+    if (lines[0].toLowerCase() !== connectedLogin) return { error: `You are connected as ${connectedLogin}, so you can only book as ${connectedLogin}.` };
+    lines[0] = connectedLogin;
+  }
   if (lines.length !== 4) {
     return { error: `Use four lines: Intra login, time range, duration, date. Example:\n${REQUEST_EXAMPLE}` };
   }
@@ -61,8 +72,8 @@ export function parseRequest(text, now) {
   const [start, end] = times.length === 2 ? times.map(parseTime) : [null, null];
   const day = parseDate(date, now.day);
 
-  if (login === EXAMPLE_LOGIN) return { error: `Replace "${EXAMPLE_LOGIN}" with your own Intra login.` };
-  if (!/^[a-z][a-z0-9_-]{1,19}$/.test(login)) return { error: 'Enter your own valid Intra login.' };
+  if (!connectedLogin && login === EXAMPLE_LOGIN) return { error: `Replace "${EXAMPLE_LOGIN}" with your own Intra login.` };
+  if (!connectedLogin && !/^[a-z][a-z0-9_-]{1,19}$/.test(login)) return { error: 'Enter your own valid Intra login.' };
   if (!day) return { error: 'Enter a valid date, e.g. 30 dec 2026 or 2026-12-30.' };
   const dayError = bookableDayError(day, now);
   if (dayError) return { error: dayError };

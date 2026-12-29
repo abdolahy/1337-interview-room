@@ -7,7 +7,8 @@ const INTRA_API = 'https://api.intra.42.fr';
 const STATE_COOKIE = '__Host-reservation-state';
 const PORTAL_COOKIE = '__Host-reservation-portal';
 const SIGN_IN_SECONDS = 600;
-const CAMPUS_NAMES = /1337|khouribga|benguerir|ben guerir|rabat|tetouan|tétouan/i;
+/** The 1337 campuses. INTRA42_CAMPUSES can narrow them down, such as 'benguerir, rabat'. */
+const CAMPUS_NAMES = ['1337', 'khouribga', 'benguerir', 'ben guerir', 'rabat', 'tetouan'];
 const CAMPUS_COUNTRIES = [undefined, 'Morocco', 'Maroc'];
 
 const clearSignInCookies = () => [clearCookie(STATE_COOKIE), clearCookie(PORTAL_COOKIE)];
@@ -18,14 +19,24 @@ const signInError = code =>
 
 const isStaff = user => user['staff?'] === true;
 
-/** Active students and staff of a 1337 campus. */
-function isEligible(user) {
+const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+/**
+ * Active students and staff of a 1337 campus. Intra also lists campuses that someone
+ * only visited, so when it says which one is their own, only that one counts.
+ */
+function isEligible(env, user) {
   if (!Number.isInteger(user.id) || typeof user.login !== 'string' || !user.login) return false;
   if (user['active?'] === false) return false;
   if (!isStaff(user) && user.kind && user.kind !== 'student') return false;
-  return Array.isArray(user.campus) && user.campus.some(campus =>
+  if (!Array.isArray(user.campus)) return false;
+  const chosen = plain(env.INTRA42_CAMPUSES || '').split(',').map(name => name.trim()).filter(Boolean);
+  const names = chosen.length ? chosen : CAMPUS_NAMES;
+  const own = Array.isArray(user.campus_users) && user.campus_users.find(link => link.is_primary);
+  return user.campus.some(campus =>
     typeof campus.name === 'string'
-    && CAMPUS_NAMES.test(campus.name)
+    && (!own || campus.id === own.campus_id)
+    && names.some(name => plain(campus.name).includes(name))
     && CAMPUS_COUNTRIES.includes(campus.country));
 }
 
@@ -75,7 +86,7 @@ async function finishSignIn(req, env, url) {
     if (!accessToken) return signInError('token_failed');
     const user = await fetchIntraUser(accessToken);
     if (!user) return signInError('identity_failed');
-    if (!isEligible(user)) return signInError('campus_required');
+    if (!isEligible(env, user)) return signInError('campus_required');
 
     // The role comes from Intra; the portal cookie only says which page was asked for.
     const role = isStaff(user) ? 'staff' : 'student';
